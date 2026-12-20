@@ -89,7 +89,7 @@ header button:hover{background:rgba(0,0,0,.35)}
 .panel{background:var(--pan);border-radius:14px;display:flex;flex-direction:column;max-height:calc(100vh - 120px);min-height:520px}
 @media(max-width:900px){.panel{max-height:none}}
 .tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line)}
-.tabs button{flex:1;background:none;color:var(--mute);padding:8px 2px;font-size:15px;white-space:nowrap}
+.tabs button{flex:1;background:none;color:var(--mute);padding:8px 2px;font-size:14px;white-space:nowrap}
 .tabs button[aria-selected=true]{background:var(--pan2);color:var(--ink);font-weight:700}
 .tabs .n{display:inline-block;min-width:20px;background:var(--rose);color:#fff;border-radius:99px;font-size:12px;margin-inline-start:3px;padding:0 5px}
 .tabs .n:empty{display:none}
@@ -115,6 +115,13 @@ ul.list,ol.list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
 .it.now{outline:2px solid var(--gold)}
 .it.slim{grid-template-columns:minmax(0,1fr)}
 .empty{color:var(--mute);text-align:center;padding:28px 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{min-height:36px;padding:6px 12px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--gold);color:#2a1105;font-weight:700}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--line);color:var(--mute);margin-inline-start:6px;vertical-align:2px}
+.tag.ok{background:#2d6a3e;color:#dff5e4}
+a.btn{display:inline-flex;align-items:center;min-height:36px;padding:6px 10px;font-size:14px;border-radius:10px;background:var(--line);color:var(--ink);text-decoration:none}
+a.btn:hover{background:var(--pan)}
 .dir{background:var(--pan2);border-radius:10px;padding:12px;margin-bottom:10px}
 .dir b{color:var(--gold)}
 details{margin-top:16px;color:var(--mute)}
@@ -125,6 +132,7 @@ details textarea{height:120px;font-size:13px;margin:8px 0}
   <div class="tabs" role="tablist">
     <button data-t="add" aria-selected="true">點歌</button>
     <button data-t="local" aria-selected="false">歌庫</button>
+    <button data-t="hot" aria-selected="false">熱門</button>
     <button data-t="queue" aria-selected="false">已點<span class="n" id="qn"></span></button>
     <button data-t="lib" aria-selected="false">歌本</button>
     <button data-t="hist" aria-selected="false">唱過</button>
@@ -143,6 +151,15 @@ details textarea{height:120px;font-size:13px;margin:8px 0}
     <div class="dir" id="dirBox"></div>
     <div class="row"><input type="search" id="locq" placeholder="搜尋歌名或歌手"><button id="rescan">重新掃描</button></div>
     <ul class="list" id="loc"></ul>
+  </div>
+
+  <div class="tp" id="t-hot" hidden>
+    <div class="chips" id="hotCats"></div>
+    <div class="row"><input type="search" id="hotq" placeholder="搜尋歌名或歌手"><button id="hotCopy" title="複製成「歌手 - 歌名」清單，方便找檔案和命名">複製清單</button></div>
+    <label class="chk"><input type="checkbox" id="hotMissing">只看歌庫還沒有的</label>
+    <p class="hint" id="hotInfo"></p>
+    <ul class="list" id="hot"></ul>
+    <p class="hint">近期熱門參考好樂迪、銀櫃 2025 年 10 月國語點播排行與 KKBOX 2025 年度榜，再加上 KTV 常青經典、對唱和台語歌整理而成。</p>
   </div>
 
   <div class="tp" id="t-queue" hidden>
@@ -387,7 +404,126 @@ else{
     $('loc').innerHTML=!songs.length?`<li class="empty">${dirH?(scanning?'掃描中…':'這個資料夾裡還沒有可播放的影片'):'還沒選資料夾'}</li>`
       :!L.length?'<li class="empty">找不到符合的歌</li>'
       :show.map(s=>`<li class="it slim"><div><div class="t">${esc(s.title)}</div><div class="s">${esc(s.artist||'')}</div>${acts(s)}</div></li>`).join('')+(L.length>300?`<li class="empty">還有 ${L.length-300} 首，請用上面的搜尋縮小範圍</li>`:'');
+    renderHot();
   }
+
+  /* ---------- 熱門歌單 ---------- */
+  const HOT_CATS={new:'近期熱門',classic:'常青經典',duet:'男女對唱',tw:'台語'};
+  const HOT=`new|看著我的眼睛說|張遠
+new|跳樓機|LBI利比
+new|愛情的大壞蛋|美秀集團
+new|離開的一路上|理想混蛋
+new|像晴天像雨天|汪蘇瀧
+new|有一種遺憾叫我們|于冬然
+new|太陽與地球|盧廣仲
+new|幸福在歌唱|A-Lin
+new|數到十|曾沛慈
+new|任性|五月天
+new|那天下雨了|周杰倫
+new|離開我的依賴|王艷薇
+new|天后|陳勢安
+new|如果可以|韋禮安
+new|刻在我心底的名字|盧廣仲
+new|幾分之幾|盧廣仲
+new|都是 weather 你|JOYCE就以斯
+new|去年下的那場雪|派偉俊
+new|我很好騙|動力火車
+new|嘉賓|張遠
+new|怎麼了|周興哲
+new|字字句句|盧盧快閉嘴
+new|我走後|en
+new|唯一|鄧紫棋
+classic|擱淺|周杰倫
+classic|晴天|周杰倫
+classic|告白氣球|周杰倫
+classic|七里香|周杰倫
+classic|不能說的秘密|周杰倫
+classic|愛錯|王力宏
+classic|淚橋|伍佰
+classic|挪威的森林|伍佰
+classic|浪人情歌|伍佰
+classic|癡心絕對|李聖傑
+classic|我懷唸的|孫燕姿
+classic|遇見|孫燕姿
+classic|天黑黑|孫燕姿
+classic|雨愛|楊丞琳
+classic|倒帶|蔡依林
+classic|說愛你|蔡依林
+classic|玫瑰少年|蔡依林
+classic|十年|陳奕迅
+classic|K歌之王|陳奕迅
+classic|淘汰|陳奕迅
+classic|愛情轉移|陳奕迅
+classic|聽海|張惠妹
+classic|記得|張惠妹
+classic|可惜不是你|梁靜茹
+classic|勇氣|梁靜茹
+classic|分手快樂|梁靜茹
+classic|會呼吸的痛|梁靜茹
+classic|江南|林俊傑
+classic|修煉愛情|林俊傑
+classic|她說|林俊傑
+classic|小幸運|田馥甄
+classic|你就不要想起我|田馥甄
+classic|泡沫|鄧紫棋
+classic|光年之外|鄧紫棋
+classic|隱形的翅膀|張韶涵
+classic|傷心的人別聽慢歌|五月天
+classic|溫柔|五月天
+classic|我不願讓你一個人|五月天
+classic|有一種悲傷|A-Lin
+classic|給我一個理由忘記|A-Lin
+classic|以後別做朋友|周興哲
+classic|你，好不好？|周興哲
+classic|最熟悉的陌生人|蕭亞軒
+classic|忽然之間|莫文蔚
+duet|手心的薔薇|林俊傑、鄧紫棋
+duet|珊瑚海|周杰倫、梁心頤
+duet|不該|周杰倫、張惠妹
+duet|屋頂|周杰倫、溫嵐
+duet|小酒窩|林俊傑、蔡卓妍
+duet|你是我心內的一首歌|王力宏、Selina
+duet|廣島之戀|張洪量、莫文蔚
+duet|再會啦心愛的無緣的人|李千娜、黃奇斌
+tw|若無你我欲去佗位|黃奇斌
+tw|必巡|曾瑋中
+tw|運轉人生|邱軍
+tw|無你的將來|陳勢安
+tw|人生的歌|黃乙玲
+tw|家後|江蕙
+tw|浪子回頭|茄子蛋
+tw|愛情你比我想的閣較偉大|茄子蛋
+tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}});
+  let hotCat='all';
+  const norm=s=>String(s).toLowerCase().replace(/[\s，,、。.！!？?'"()（）\-–—_]/g,'');
+  const localFor=h=>{const t=norm(h.t),a=norm(h.a.split('、')[0]);return songs.find(s=>{const x=norm(s.title+s.artist+s.id);return x.includes(t)&&(!a||x.includes(a))})};
+  const hotFiltered=()=>{const f=norm($('hotq').value),miss=$('hotMissing').checked;
+    return HOT.filter(h=>(hotCat==='all'||h.c===hotCat)&&(!f||norm(h.t+h.a).includes(f))&&(!miss||!localFor(h)))};
+  $('hotCats').innerHTML=[['all','全部'],...Object.entries(HOT_CATS)].map(([k,v])=>`<button data-c="${k}" aria-pressed="${k==='all'}">${v}</button>`).join('');
+  $('hotCats').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;hotCat=b.dataset.c;$('hotCats').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderHot()};
+  $('hotq').oninput=renderHot;$('hotMissing').onchange=renderHot;
+  function renderHot(){
+    const L=hotFiltered(),have=HOT.filter(localFor).length,k=!!key();
+    $('hotInfo').innerHTML=`共 ${HOT.length} 首，歌庫已有 <b>${have}</b> 首。${k?'按「一鍵點歌」會自動挑第一個可播放的 YouTube 伴唱版。':'在「設定」填 YouTube API 金鑰後，可以一鍵直接點歌。'}`;
+    $('hot').innerHTML=L.length?L.map((h,i)=>{
+      const loc=localFor(h),idx=HOT.indexOf(h),q=encodeURIComponent(`${h.t} ${h.a.replace(/、/g,' ')} KTV`);
+      return `<li class="it slim"><div><div class="t">${esc(h.t)}<span class="tag${loc?' ok':''}">${loc?'歌庫已有':HOT_CATS[h.c]}</span></div><div class="s">${esc(h.a)}</div><div class="acts">
+        ${loc?`<button class="pri" data-a="add" ${sAttr(loc)}>點歌庫版</button><button data-a="top" ${sAttr(loc)}>插播</button>`:''}
+        ${k?`<button ${loc?'':'class="pri"'} data-h="${idx}">一鍵點歌</button>`:''}
+        <a class="btn" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">YouTube 找</a></div></div></li>`}).join('')
+      :'<li class="empty">沒有符合的歌</li>';
+  }
+  $('hot').addEventListener('click',async e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.h==null){listClick(e);return}
+    const h=HOT[+b.dataset.h];b.disabled=true;
+    try{const j=await api('search',{part:'snippet',type:'video',videoEmbeddable:'true',maxResults:5,q:`${h.t} ${h.a.replace(/、/g,' ')} KTV`,regionCode:'TW'});
+      const it=j.items[0];if(!it)toast('找不到「'+h.t+'」的可播放版本');else enqueue({kind:'yt',id:it.id.videoId,title:h.t,artist:h.a})}
+    catch(err){toast('搜尋失敗：'+err.message)}
+    b.disabled=false;
+  });
+  $('hotCopy').onclick=()=>{const txt=hotFiltered().map(h=>`${h.a.split('、')[0]} - ${h.t}`).join('\n');
+    navigator.clipboard?.writeText(txt).then(()=>toast(`已複製 ${hotFiltered().length} 首`),()=>toast('複製失敗'))};
 
   /* ---------- 取得 YouTube 標題 ---------- */
   const titleCache=ls.get('ktv.titles',{});
@@ -564,7 +700,7 @@ else{
   function tab(t){document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.t===t));document.querySelectorAll('.tp').forEach(p=>p.hidden=p.id!=='t-'+t)}
   document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button[data-t]');if(b)tab(b.dataset.t)};
   $('openSet').onclick=()=>{$('apiKey').value=key();$('set').showModal()};
-  $('setClose').onclick=()=>{ls.set('ktv.key',$('apiKey').value.trim());$('set').close();toast('設定已儲存')};
+  $('setClose').onclick=()=>{ls.set('ktv.key',$('apiKey').value.trim());$('set').close();renderHot();toast('設定已儲存')};
 
   /* ---------- 畫面 ---------- */
   const fmt=ts=>{const d=new Date(ts);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
@@ -580,7 +716,7 @@ else{
     if(document.activeElement!==$('libJson'))$('libJson').value=JSON.stringify(lib.map(({kind,id,title,artist})=>({kind,id,title,artist})));
     $('hist').innerHTML=hist.length?hist.map(s=>`<li class="it">${thumbHTML(s)}<div><div class="t">${esc(label(s))}</div><div class="s">${fmt(s.at)}</div>${acts(s)}</div></li>`).join('')
       :'<li class="empty">還沒唱過歌</li>';
-    syncNext();
+    renderHot();syncNext();
   }
   render();initDir();
   if(now){
