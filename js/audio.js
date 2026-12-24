@@ -27,7 +27,7 @@ class KtvAudio{
     if(this.stP)return this.stP;const g=this.graph();if(!g||!this.a.audioWorklet||typeof SignalsmithStretch==='undefined'){this.stState='fail';return this.stP=Promise.resolve(null)}
     this.stState='load';
     const go=(async()=>{const n=await SignalsmithStretch(this.a,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});await n.configure({blockMs:80,intervalMs:20});this.lat=await n.latency();await n.schedule({active:true,semitones:0});return n})();
-    return this.stP=Promise.race([go,new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),6000))]).then(n=>{g.mix.connect(n);n.connect(g.wet);this.st=n;this.stState='ok';return n}).catch(e=>{this.stState='fail';console.warn('升降 Key 無法啟動',e);return null});
+    return this.stP=Promise.race([go,new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),6000))]).then(n=>{g.mix.connect(n);n.connect(g.wet);this.st=n;this.stState='ok';return n}).catch(e=>{this.stState='fail';this.stP=null;console.warn('升降 Key 無法啟動',e);return null});   // 失敗不記住，下次按還會再試
   }
   async setKey(k){
     k=Math.max(-7,Math.min(7,Math.round(k)));const was=this.key;this.key=k;this.worker?.postMessage({cmd:'semi',v:k});

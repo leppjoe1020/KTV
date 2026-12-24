@@ -29,8 +29,8 @@ function scene(sg,kind,{shift=0,gain=.5,delay=.09,seed=77}={}){
 module.exports={S,sr,score,voices,scene,female};
 if(require.main===module){
   const out=[],kinds=(process.argv[3]||'KTV雙聲道,一般MV,純伴奏,YouTube').split(',');
-  for(const kind of kinds)for(const[sd,o]of[[4,{nm:'近',gain:.12}],[11,{nm:'吵',shift:-3,gain:.5,delay:.22}]]){
-    const sg=S.song({seed:sd,bars:20,key:sd===11?57:60}),sc=scene(sg,kind,o),vs=voices(sg,o.shift||0,sd);
+  for(const kind of kinds)for(const[sd,o]of[[4,{nm:'近',gain:.12}],[11,{nm:'吵',shift:-3,gain:.5,delay:.22}],[21,{nm:'新1',gain:.15,delay:.12,shift:2}],[33,{nm:'新2',gain:.2,delay:.06}]]){
+    const sg=S.song({seed:sd,bars:20,key:{11:57,21:64,33:55}[sd]||60,bpm:{21:118,33:74}[sd]||92}),sc=scene(sg,kind,o),vs=voices(sg,o.shift||0,sd);
     for(const k in vs){const r=score({mic:S.mix(S.scale(vs[k],.5),sc.lk,sc.room),L:sc.L,R:sc.R,O:sc.O,leakDb:sc.leakDb,shift:o.shift||0});const d=r.detail;
       out.push({kind,sc:o.nm,k,r});console.log(kind.padEnd(8),o.nm,k.padEnd(6),r.status.padEnd(6),String(r.total).padStart(3),'|準',r.pitch,'穩',r.stable,'拍',r.rhythm,'投',r.spirit,'| sec',r.sec.toFixed(1),'stab',(d.stableFrac||0).toFixed(2),'grid',(d.gridR||0).toFixed(2),'dia',(d.diatonic||0).toFixed(2),'harm',d.harm,d.harmBest,JSON.stringify(d.ref||''),'con',(d.contrast||0).toFixed(1),'lag',r.lag,r.corr.toFixed(2))}}
   if(process.argv[2]==='json')require('fs').writeFileSync(process.argv[4]||'/tmp/score.json',JSON.stringify(out));
