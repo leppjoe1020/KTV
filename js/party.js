@@ -56,9 +56,9 @@ class KtvStage{
   /* 煙火／彩帶 */
   burst(n){
     if(this.calm)return;const c=this.cv,b=c.getBoundingClientRect();c.hidden=false;c.width=Math.min(1280,c.clientWidth||1280);c.height=c.width*9/16;const x=c.getContext('2d'),W=c.width,H=c.height,col=['#ffc531','#ff6a2b','#ffffff','#ff8fb3','#5fe0cf'];
-    const shot=()=>{const cx=W*(.15+Math.random()*.7),cy=H*(.15+Math.random()*.4),k=col[Math.random()*5|0];for(let i=0;i<70;i++){const a=Math.random()*6.283,v=(2+Math.random()*5)*W/1280;this.parts.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,c:Math.random()<.7?k:col[Math.random()*5|0]})}};
+    const shot=()=>{const cx=W*(.15+Math.random()*.7),cy=H*(.15+Math.random()*.4),k=col[Math.random()*5|0];for(let i=0;i<90;i++){const a=Math.random()*6.283,v=(2+Math.random()*7)*W/1280;this.parts.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,c:Math.random()<.7?k:col[Math.random()*5|0]})}};
     for(let i=0;i<n;i++)setTimeout(shot,i*650);if(this.run)return;this.run=true;let idle=0;
-    const step=()=>{x.clearRect(0,0,W,H);this.parts=this.parts.filter(p=>p.l>0);for(const p of this.parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.vx*=.985;p.vy*=.985;p.l-=.011;x.globalAlpha=Math.max(0,p.l);x.fillStyle=p.c;x.fillRect(p.x,p.y,4*W/1280,4*W/1280)}x.globalAlpha=1;idle=this.parts.length?0:idle+1;if(idle<80)requestAnimationFrame(step);else{this.run=false;c.hidden=true}};step();
+    const step=()=>{x.clearRect(0,0,W,H);this.parts=this.parts.filter(p=>p.l>0);for(const p of this.parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.vx*=.985;p.vy*=.985;p.l-=.011;x.globalAlpha=Math.max(0,p.l);x.fillStyle=p.c;x.fillRect(p.x,p.y,(3+p.l*6)*W/1280,(3+p.l*6)*W/1280)}x.globalAlpha=1;idle=this.parts.length?0:idle+1;if(idle<80)requestAnimationFrame(step);else{this.run=false;c.hidden=true}};step();
   }
 }
 /* 評語：好笑、不傷人 */

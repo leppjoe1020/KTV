@@ -336,6 +336,10 @@ ST.idle(party);
 KA.onlive=(l,ref)=>{if(KA.scoring&&isPlaying)ST.live(l,ref);window.dispatchEvent(new CustomEvent('ktvlive',{detail:l}))};
 KA.onmiclost=()=>{ST.liveOff('麥克風斷線了');emit('mic',{st:'lost'})};
 const dur=()=>{try{return kind==='local'?V.duration||0:ready?player.getDuration()||0:0}catch{return 0}};
+let tok=0,tapT=0;
+function needTap(){const u=$('unlock');if(!u.hidden)return;u.hidden=false;u.addEventListener('click',()=>{u.hidden=true;getAC();if(kind==='local')V.play().catch(()=>{});else if(ready)try{player.playVideo()}catch{}},{once:true})}
+const vplay=()=>V.play().catch(e=>{if(e.name==='NotAllowedError')needTap()});
+addEventListener('pointerdown',()=>KA.a&&KA.ctx(),true);addEventListener('keydown',()=>KA.a&&KA.ctx(),true);
 let micBusy=null;
 function micSync(){return micBusy=(micBusy||Promise.resolve()).then(async()=>{
   micCfg=ls.get('ktv.mic',{on:false});
@@ -348,11 +352,11 @@ function scoreStart(){
   if(!local){if(micCfg.leakDb==null){emit('mic',{st:'needcheck'});return}lk=micCfg.leakDb+20*Math.log10(Math.max(1,vol)/Math.max(1,micCfg.vol||80))}
   try{KA.startScore({local,leakDb:lk})}catch(e){console.warn(e)}
 }
-function setPlaying(p){isPlaying=p;if(p){if(!KA.scoring&&!ending)scoreStart();KA.pauseScore(false)}else KA.pauseScore(true)}
+function setPlaying(p){isPlaying=p;if(p){clearTimeout(tapT);if(KA.a)KA.ctx();if(!$('unlock').hidden&&canPlayHere())$('unlock').hidden=true;if(!KA.scoring&&!ending)scoreStart();KA.pauseScore(false)}else KA.pauseScore(true)}
 async function songEnd(cut){
-  if(ending)return;ending=true;let res=null;const D=dur(),t=curTime();isPlaying=false;ST.relay('');rl=null;ST.liveOff();
+  if(ending)return;ending=true;const tk=tok;let res=null;const D=dur(),t=curTime();isPlaying=false;ST.relay('');rl=null;ST.liveOff();
   try{if(KA.scoring){if(cut&&!(D>0&&t/D>=.6))KA.abortScore();else res=await KA.finishScore()}}catch{}
-  ending=false;emit('ended',{score:res&&res.result?{result:res.result,parts:res.parts}:null,cut:!!cut});
+  ending=false;emit('ended',{tok:tk,score:res&&res.result?{result:res.result,parts:res.parts}:null,cut:!!cut});
 }
 /* 接力合唱：每 20～30 秒換人，最後兩成大家一起唱 */
 function relayBegin(){rl=relayNames&&relayNames.length>1?{o:[...relayNames].sort(()=>Math.random()-.5),i:-1,at:0,all:false}:null;if(!rl)ST.relay('')}
@@ -371,15 +375,16 @@ function run(m){
   switch(m.cmd){
     case 'load':
       $('idle').hidden=true;showTitle(m.title,m.next);
-      ST.sdone=null;ST.endScore();KA.abortScore();isPlaying=false;ST.liveOff();KA.setKey(0);relayBegin();
+      ST.sdone=null;ST.endScore();KA.abortScore();isPlaying=false;ST.liveOff();KA.setKey(0);relayBegin();tok=m.tok||0;if(KA.a)KA.ctx();
       if(m.kind==='local'){
         kind='local';ytStop();
         if(vurl)URL.revokeObjectURL(vurl);
         vurl=URL.createObjectURL(m.blob);V.hidden=false;V.src=vurl;applyVol();
         V.addEventListener('loadedmetadata',()=>{if(m.start)V.currentTime=m.start},{once:true});
-        V.play().catch(()=>{});
+        vplay();
       }else{
         kind='yt';V.pause();V.hidden=true;V.removeAttribute('src');V.load();ytLoad(m.id,m.start);
+        clearTimeout(tapT);tapT=setTimeout(()=>{if(kind==='yt'&&ready&&!isPlaying){try{const st=player.getPlayerState();if(st===-1||st===5)needTap()}catch{}}},6000);
       }
       break;
     case 'toggle':
@@ -435,7 +440,7 @@ if(SCREEN){
 /* ================= 點歌台模式 ================= */
 else{
   let queue=ls.get('ktv.queue',[]),lib=ls.get('ktv.lib',[]),hist=ls.get('ktv.hist',[]),now=ls.get('ktv.now',null);
-  let screenSeen=0,playing=false,keyNow=0,waiting=false,waitT=0,cutT=0,scores=ls.get('ktv.scores',[]),keyMem=ls.get('ktv.keys',{}),singers=ls.get('ktv.singers',[]),relayPick=[];
+  let screenSeen=0,playing=false,seq=Date.now()%1e6,keyNow=0,waiting=false,waitT=0,cutT=0,scores=ls.get('ktv.scores',[]),keyMem=ls.get('ktv.keys',{}),singers=ls.get('ktv.singers',[]),relayPick=[];
   chan=0;canPlayHere=()=>!remote();
   const remote=()=>Date.now()-screenSeen<4500;
   const save=()=>{ls.set('ktv.queue',queue);ls.set('ktv.lib',lib);ls.set('ktv.hist',hist);ls.set('ktv.now',now)};
@@ -461,6 +466,7 @@ else{
   const NIGHT=14*3600e3,night=()=>scores.filter(s=>Date.now()-s.at<NIGHT);
   function ranks(n=8){const seen=new Set();return night().sort((a,b)=>b.total-a.total||a.at-b.at).filter(s=>{if(!s.who)return true;if(seen.has(s.who))return false;seen.add(s.who);return true}).slice(0,n)}
   function onEnded(m){
+    if(m.tok&&m.tok!==seq)return;                                 // 上一首遲到的訊息，不理
     clearTimeout(cutT);if(waiting)return;
     const r=m.score?.result;if(!now||!r||r.status==='silent'||r.status==='error'){goNext();return}
     const local=kOf(now)==='local',c=ktvSay(r,local),g={};let id=null;
@@ -682,7 +688,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   /* ---------- 播放控制 ---------- */
   async function play(song){
     const k=kOf(song);
-    const m={cmd:'load',kind:k,id:song.id,title:label(song),next:queue[0]?label(queue[0]):'',start:song.start||0,who:song.by||''};
+    const m={cmd:'load',kind:k,id:song.id,title:label(song),next:queue[0]?label(queue[0]):'',start:song.start||0,who:song.by||'',tok:++seq};
     waiting=false;clearTimeout(waitT);clearTimeout(cutT);keyNow=0;
     delete song.start;
     if(k==='local'){

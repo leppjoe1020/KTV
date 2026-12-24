@@ -2,13 +2,13 @@
 .screen{container-type:size;container-name:tv}
 .fill{position:absolute;inset:0;z-index:4;color:#fff;overflow:hidden}
 .fill *{margin:0}
-.idle .in{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:4cqw;align-items:center;padding:5cqh 5cqw 9cqh}
+.idle .in{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:4cqw;align-items:center;padding:5cqh 5cqw}
 .idle .in.solo{grid-template-columns:minmax(0,1fr);text-align:center}
 .idle b.big{display:block;font-size:min(11cqw,20cqh);font-weight:900;line-height:1.02;letter-spacing:.01em}
 .idle .sub{font-size:max(13px,min(2.5cqw,4.6cqh));line-height:1.45;margin-top:2.5cqh;font-weight:500}
 .idle .side{display:grid;gap:3cqh;justify-items:center}
 .qr{background:#fff;border-radius:2.2cqw;padding:1.6cqw;color:#3b0f24;text-align:center;display:grid;gap:.6cqh;justify-items:center;box-shadow:0 1.4cqh 4cqh #7a0f3a55}
-.qr svg{display:block;width:min(24cqw,40cqh);height:auto}
+.qr svg{display:block;width:min(21cqw,35cqh);height:auto}
 .qr strong{font-size:max(12px,min(2.4cqw,4.2cqh));font-weight:900}
 .top{width:100%}
 .top h3{font-size:max(12px,min(2.1cqw,3.7cqh));font-weight:900;margin-bottom:1cqh}
@@ -44,7 +44,7 @@
 #relay{position:absolute;left:50%;top:3cqh;transform:translateX(-50%);z-index:5;background:#ffc531;color:#3b1602;font-weight:900;border-radius:9em;padding:.35em 1.2em;font-size:max(13px,min(3.4cqw,6cqh));pointer-events:none;white-space:nowrap;box-shadow:0 .8cqh 3cqh #0008}
 #relay.pre{background:#fff;font-size:max(12px,min(2.4cqw,4.2cqh))}
 #nyChip{position:absolute;left:1.4cqw;bottom:2cqh;z-index:3;background:#ffc531;color:#3b1602;font-weight:900;border-radius:9em;padding:.3em 1em;font-size:max(11px,min(1.7cqw,3cqh));font-variant-numeric:tabular-nums}
-#ny{position:absolute;inset:0;z-index:8;display:grid;place-content:center;text-align:center;color:#fff;background:radial-gradient(circle at 50% 60%,#e2326ff2,#7d0f45f5 60%,#3b0a2cfa)}
+#ny{position:absolute;inset:0;z-index:8;display:grid;place-content:center;text-align:center;color:#fff;background:radial-gradient(circle at 50% 62%,#ff8a3d,#e2326f 46%,#a3134f)}
 #ny b{font-size:min(44cqw,74cqh);font-weight:900;line-height:.95;font-variant-numeric:tabular-nums;animation:pop .9s ease-out}
 #ny b.txt{font-size:min(15cqw,30cqh);line-height:1.1}
 #ny p{font-size:min(4cqw,7cqh);font-weight:700;margin:0}
