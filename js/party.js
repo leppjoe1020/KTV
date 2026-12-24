@@ -4,7 +4,7 @@ class KtvStage{
     this.root=root;this.sfx=fx;this.$=q=>root.querySelector(q);
     const mk=(id,tag='div')=>{const e=document.createElement(tag);e.id=id;e.hidden=true;root.appendChild(e);return e};
     this.pitch=mk('pitch');this.pitch.innerHTML='<canvas width="260" height="60"></canvas><span></span>';this.relayEl=mk('relay');this.chip=mk('nyChip');
-    this.sc=mk('scoreBox');this.sc.className='fill score';this.sc.style.zIndex=5;this.fly=mk('fly');this.fly.hidden=false;this.ny=mk('ny');this.cv=mk('fx','canvas');this.trail=[];this.parts=[];
+    this.mini=mk('qrMini');this.sc=mk('scoreBox');this.sc.className='fill score';this.sc.style.zIndex=5;this.fly=mk('fly');this.fly.hidden=false;this.ny=mk('ny');this.cv=mk('fx','canvas');this.trail=[];this.parts=[];
     this.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   }
   static esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -17,17 +17,19 @@ class KtvStage{
   }
   /* 評分畫面。d：{r,song,who,ranks,id,next,say,tip,parts} */
   score(d,done){
-    clearTimeout(this.st);cancelAnimationFrame(this.ra);const e=KtvStage.esc,r=d.r,el=this.sc,ok=r.status==='ok';
+    this.miniQr('');clearTimeout(this.st);cancelAnimationFrame(this.ra);const e=KtvStage.esc,r=d.r,el=this.sc,ok=r.status==='ok';
     el.className='fill score '+(ok?(r.total>=88?'hot':r.total<60?'cool':''):'cool');
     const bar=(n,v,na)=>`<div><span>${n}</span>${v==null?`<span class="na">${na}</span>`:`<s><u data-w="${v}"></u></s><span>${v}</span>`}</div>`;
     el.innerHTML=`<div><p class="sg">${e(d.who?d.who+'・':'')}${e(d.song)}</p>${ok?`<p class="num"><span>0</span><small>分</small></p>`:''}<p class="say">${e(d.say)}</p>${d.tip?`<p class="tip">${e(d.tip)}</p>`:''}${d.parts?.length?`<div class="parts">${d.parts.map(p=>`<span>${e(p.who)} ${p.status==='ok'?p.total+' 分':'保留實力'}</span>`).join('')}</div>`:''}</div>
       <div>${ok?`<div class="bars">${bar('音準',r.pitch)}${bar('穩定',r.stable)}${bar('節奏',r.rhythm,d.local?'這個檔案沒有原唱可比對':'YouTube 歌不評節奏')}${bar('投入',r.spirit)}</div>`:''}${this.board(d.ranks,d.id,ok?4:6)}</div>
-      <div class="next">${d.next?'下一首：'+e(d.next):'下一首還沒點，拿起手機掃碼點歌'}</div>`;
+      <div class="next">${d.next?'下一首：'+e(d.next):'下一首還沒點，拿起手機點一首'}</div>`;
     el.hidden=false;this.sdone=done;
     if(ok){this.sfx('drum');const n=el.querySelector('.num span'),t0=performance.now(),D=this.calm?1:1700;const step=t=>{const x=Math.min(1,(t-t0)/D);n.textContent=Math.round(r.total*(1-(1-x)**3));if(x<1)this.ra=requestAnimationFrame(step);else{this.sfx(r.total>=88?'cheer':'clap');if(r.total>=88)this.burst(r.total>=95?5:3)}};this.ra=requestAnimationFrame(step);setTimeout(()=>{n.textContent=r.total},D+400);
       requestAnimationFrame(()=>requestAnimationFrame(()=>el.querySelectorAll('u').forEach(u=>u.style.width=u.dataset.w+'%')))}
     this.st=setTimeout(()=>this.endScore(),ok?11000:5500);
   }
+  /* 每首歌開頭在角落放一下 QR，晚到的人也掃得到 */
+  miniQr(url,ms=18000){clearTimeout(this.mt);this.mini.hidden=!url;if(!url)return;this.mini.innerHTML=KtvStage.qr(url)+'<strong>手機掃我點歌</strong>';this.mt=setTimeout(()=>{this.mini.hidden=true},ms)}
   get scoring(){return!this.sc.hidden}
   endScore(){if(this.sc.hidden)return;clearTimeout(this.st);this.sc.hidden=true;const f=this.sdone;this.sdone=null;f&&f()}
   /* 手機丟上來的表情 */

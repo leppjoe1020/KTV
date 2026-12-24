@@ -375,7 +375,7 @@ function run(m){
   switch(m.cmd){
     case 'load':
       $('idle').hidden=true;showTitle(m.title,m.next);
-      ST.sdone=null;ST.endScore();KA.abortScore();isPlaying=false;ST.liveOff();KA.setKey(0);relayBegin();tok=m.tok||0;if(KA.a)KA.ctx();
+      ST.sdone=null;ST.endScore();KA.abortScore();isPlaying=false;ST.liveOff();KA.setKey(0);relayBegin();tok=m.tok||0;ST.miniQr(party.qr||'');if(KA.a)KA.ctx();
       if(m.kind==='local'){
         kind='local';ytStop();
         if(vurl)URL.revokeObjectURL(vurl);
@@ -398,7 +398,7 @@ function run(m){
       else if(ready){player.seekTo(0,true);player.playVideo()}
       break;
     case 'stop':
-      ST.sdone=null;ST.endScore();KA.abortScore();isPlaying=false;ST.liveOff();ST.relay('');rl=null;
+      ST.sdone=null;ST.endScore();KA.abortScore();isPlaying=false;ST.liveOff();ST.relay('');rl=null;ST.miniQr('');
       ytStop();V.pause();V.hidden=true;V.removeAttribute('src');V.load();
       kind='none';ST.idle(party);$('idle').hidden=false;$('nowT').textContent='';nextLabel('');break;
     case 'vol':vol=m.v;applyVol();if(ready&&m.v>0)try{player.unMute()}catch{}break;
