@@ -21,10 +21,10 @@
 .score{background:linear-gradient(118deg,#c81e63,#ef4b5f 48%,#ff9a3d);display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4cqw;padding:5cqh 5cqw 11cqh;align-items:center}
 .score.hot{background:linear-gradient(118deg,#ff6a2b,#ffb224 55%,#ffd75e);color:#4a1408}
 .score.cool{background:linear-gradient(118deg,#0f8f97,#2fb5a0 55%,#ffd069)}
-.score .who{font-size:max(12px,min(2.5cqw,4.4cqh));font-weight:700;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.score .sg{font-size:max(12px,min(2.5cqw,4.4cqh));font-weight:700;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .score .num{font-size:min(25cqw,46cqh);font-weight:900;line-height:.95;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .score .num small{font-size:.2em;letter-spacing:0;margin-inline-start:.2em}
-.score .say{font-size:max(13px,min(2.9cqw,5.2cqh));font-weight:900;line-height:1.3;margin-top:1.2cqh}
+.score .say{text-wrap:balance;font-size:max(13px,min(2.9cqw,5.2cqh));font-weight:900;line-height:1.3;margin-top:1.2cqh}
 .score .tip{font-size:max(11px,min(1.7cqw,3cqh));margin-top:1cqh;line-height:1.45;font-weight:500}
 .bars{display:grid;gap:1.4cqh;margin-bottom:3cqh}
 .bars div{display:grid;grid-template-columns:4em minmax(0,1fr) 2.2em;gap:.7em;align-items:center;font-size:max(11px,min(1.9cqw,3.3cqh));font-weight:700}

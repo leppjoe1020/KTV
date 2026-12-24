@@ -20,7 +20,7 @@ class KtvStage{
     clearTimeout(this.st);cancelAnimationFrame(this.ra);const e=KtvStage.esc,r=d.r,el=this.sc,ok=r.status==='ok';
     el.className='fill score '+(ok?(r.total>=88?'hot':r.total<60?'cool':''):'cool');
     const bar=(n,v,na)=>`<div><span>${n}</span>${v==null?`<span class="na">${na}</span>`:`<s><u data-w="${v}"></u></s><span>${v}</span>`}</div>`;
-    el.innerHTML=`<div><p class="who">${e(d.who?d.who+'・':'')}${e(d.song)}</p>${ok?`<p class="num"><span>0</span><small>分</small></p>`:''}<p class="say">${e(d.say)}</p>${d.tip?`<p class="tip">${e(d.tip)}</p>`:''}${d.parts?.length?`<div class="parts">${d.parts.map(p=>`<span>${e(p.who)} ${p.status==='ok'?p.total+' 分':'保留實力'}</span>`).join('')}</div>`:''}</div>
+    el.innerHTML=`<div><p class="sg">${e(d.who?d.who+'・':'')}${e(d.song)}</p>${ok?`<p class="num"><span>0</span><small>分</small></p>`:''}<p class="say">${e(d.say)}</p>${d.tip?`<p class="tip">${e(d.tip)}</p>`:''}${d.parts?.length?`<div class="parts">${d.parts.map(p=>`<span>${e(p.who)} ${p.status==='ok'?p.total+' 分':'保留實力'}</span>`).join('')}</div>`:''}</div>
       <div>${ok?`<div class="bars">${bar('音準',r.pitch)}${bar('穩定',r.stable)}${bar('節奏',r.rhythm,d.local?'這個檔案沒有原唱可比對':'YouTube 歌不評節奏')}${bar('投入',r.spirit)}</div>`:''}${this.board(d.ranks,d.id,ok?4:6)}</div>
       <div class="next">${d.next?'下一首：'+e(d.next):'下一首還沒點，拿起手機掃碼點歌'}</div>`;
     el.hidden=false;this.sdone=done;
