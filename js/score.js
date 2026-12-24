@@ -209,7 +209,7 @@ function evaluate(E,range){
       for(let i=0;i<n;i++)if(lvR[i]>Math.max(-62,top-24)&&gc(fr[i])>.55&&gp(fr[i])>40){rv[i]=1;ref[i]=gp(fr[i])+fr[i].s;rn++}
       if(rn<fps*4)return;
       // 左右相減的聲道平常安靜、只在唱的時候有聲音 → 才是「原唱／伴唱」雙聲道檔
-      let quiet=0;for(let i=0;i<n;i++)if(lvR[i]<fr[i].ml-17)quiet++;quiet/=n;
+      let quiet=0;for(let i=0;i<n;i++)if(lvR[i]<fr[i].ml-24)quiet++;quiet/=n;
       const M=(l,s)=>{let a=0,c=0;for(let i=l;i<n;i++)if(ok[i]&&rv[i-l]){const d=Math.abs(fold(q[i]-ref[i-l]-s));a+=1-lin(d,.4,1.05);c++}return c>fps*3?[a/c,c]:[0,c]};
       let b={m:-1};for(let l=0;l<=Math.round(fps*.55);l+=2)for(let s=-6;s<6;s++){const[m,c]=M(l,s);if(m>b.m)b={m,l,s,c}}
       if(b.m<0)return;
@@ -217,15 +217,18 @@ function evaluate(E,range){
       // 參考旋律自己像不像人聲旋律（音連續、不是和弦亂跳）
       const rs=segs(ref,rv).map(s=>segStat(ref,rv,s));const cont=rs.filter(s=>s.n>=7).reduce((a,s)=>a+s.n,0)/rn;
       const zero=M(b.l,0)[0];
-      const voice=nm==='d'&&quiet>.12&&quiet<.95&&cont>.6;
-      const w=(voice?2:con>.45?1:0)+con;
-      if(!best||w>best.w)best={nm,...b,con,cont,zero,row,ref,rv,rn,voice,quiet,w};
+      // 人聲的音高會微微晃動，鋼琴、吉他不會：用這點分辨參考旋律是不是人唱的
+      const rl=rs.filter(s=>s.n>=10),rsd=rl.length?med(rl.map(s=>s.sd+Math.abs(s.sl)*2)):0;
+      const voice=nm==='d'&&quiet>.12&&quiet<.95&&cont>.6&&rsd>.05,human=cont>.55&&rsd>.05&&rl.length>6;
+      const w=(con>.45?2:voice?1:0)+con;
+      if(!best||w>best.w)best={nm,...b,con,cont,zero,row,ref,rv,rn,voice,quiet,w,rsd,human};
     });
     if(best){D.ref={src:best.nm,lagMs:Math.round(best.l/fps*1000),shift:best.s,match:+best.m.toFixed(2),zero:+best.zero.toFixed(2),con:+best.con.toFixed(2),cont:+best.cont.toFixed(2)};
-      D.ref.quiet=+best.quiet.toFixed(2);
+      D.ref.quiet=+best.quiet.toFixed(2);D.ref.rsd=+best.rsd.toFixed(3);
       if(best.con>.45){refTrust=1;res.shift=best.s;
         pitchRef=best.s===0?lin(best.zero,.22,.86):Math.min(.34,lin(best.m,.22,.86)*.34)}
-      else if(best.voice){refTrust=1;pitchRef=lin(best.zero,.22,.86)}}
+      else if(best.voice){refTrust=1;pitchRef=lin(best.zero,.22,.86)}
+      else if(best.human)D.melody=lin(best.zero,.22,.86)}               // 一般 MV：中央聲道聽得出人聲旋律，但和你唱的對不上
     // 和聲：唱的音落在伴奏和弦裡的程度，同樣平移比較
     const Hs=new Float32Array(12);let w=0;const L=best&&refTrust?best.l:Math.round(.12*fps);
     G.forEach(s=>{const i0=Math.max(0,Math.floor((s.a+off-L)/5)),i1=Math.min(E.chroma.length,Math.ceil((s.b+off-L)/5)+1);for(let i=i0;i<i1;i++){const c=E.chroma[i];for(let k=0;k<12;k++)Hs[k]+=c[((Math.round(s.m-fr[s.a].s-tune*.5)-k)%12+12)%12]*s.n/(i1-i0)}w+=s.n});
@@ -237,6 +240,7 @@ function evaluate(E,range){
   if(pitchRef!=null)P=refTrust*(.86*pitchRef+.14*Math.min(gridP,pitchRef+.25))+(1-refTrust)*gridP;
   else if(D.harm!=null)P=.35*gridP+.65*lin(D.harm,.2,2.1)*(D.harmBest===0?1:.7);
   else P=gridP;
+  if(pitchRef==null&&D.melody!=null)P=.3*P+.7*Math.min(P,D.melody+.12);
   const steady=lin(D.stableFrac,.22,.74);                    // 說話、亂吼的音高一直滑，會很低
   P*=(.3+.7*lin(D.stableFrac,.2,.5))*(.35+.65*lin(good/fps,1.5,6));   // 穩定的音太少時，剛好落在格線上不算準
   const ST=.7*steady+.3*(1-lin(jit,.1,.36));
