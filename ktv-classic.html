@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Joe是要歡唱</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a0910;--pan:#2a111d;--pan2:#3a1828;--line:#4f2337;--ink:#f8ecf1;--mute:#c79aae;--gold:#ffc94a;--rose:#e8457f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;background:var(--pan2);padding:10px 14px;min-height:44px;font-weight:500}
+button:hover{background:var(--line)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.pri{background:var(--gold);color:#2a1105;font-weight:700}
+button.pri:hover{background:#ffd873}
+input[type=text],input[type=search],input[type=password],textarea{width:100%;background:#12060b;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px clamp(14px,3vw,28px);background:var(--rose);color:#fff}
+header h1{margin:0;font-size:clamp(24px,3.4vw,34px);font-weight:900;line-height:1.05;letter-spacing:.02em;flex:1}
+header h1 small{font-size:14px;font-weight:500;opacity:.85;margin-inline-start:10px;letter-spacing:0}
+header button{background:rgba(0,0,0,.22);color:#fff;white-space:nowrap}
+header button:hover{background:rgba(0,0,0,.35)}
+</style>
+<header>
+  <h1>Joe是要歡唱<small>KTV 點歌機</small></h1>
+  <button id="openScreen" title="開一個只放 MV 的視窗，拖到電視上全螢幕">開啟電視畫面</button>
+  <button id="openSet">設定</button>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px;padding:18px clamp(14px,3vw,28px);max-width:1600px;margin:auto}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.screen:fullscreen{border-radius:0}
+#player,.screen iframe,#lv{position:absolute;inset:0;width:100%;height:100%}
+#lv{background:#000;object-fit:contain}
+.idle{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;background:radial-gradient(ellipse at 50% 40%,#4a1630,#12060b 70%)}
+.idle b{font-size:clamp(28px,5vw,56px);font-weight:900;color:var(--gold);line-height:1.1}
+.idle p{color:var(--mute);margin:10px 0 0}
+.ov{position:absolute;left:0;right:0;pointer-events:none;padding:14px 18px;display:flex;justify-content:space-between;gap:16px;font-weight:700;text-shadow:0 2px 6px #000}
+.ov.top{top:0;background:linear-gradient(#000a,#0000);transition:opacity .6s}
+.ov.top.hide{opacity:0}
+.ov.bot{bottom:0;justify-content:flex-end}
+.ov .now{font-size:clamp(18px,2.6vw,32px);color:#fff}
+.ov .nx{font-size:clamp(13px,1.5vw,18px);color:var(--gold);background:#000a;padding:4px 12px;border-radius:99px}
+.ov .nx:empty{display:none}
+.remote{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#12060bf2;padding:20px}
+.remote b{font-size:clamp(22px,3.4vw,36px);color:var(--gold)}
+.remote p{color:var(--mute);margin:8px 0 0}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.ctl .vol{display:flex;align-items:center;gap:8px;flex:1;min-width:180px;background:var(--pan);border-radius:10px;padding:0 12px;min-height:44px}
+.ctl input[type=range]{flex:1;accent-color:var(--gold)}
+#bChan.on{background:var(--rose);color:#fff}
+.keys{color:var(--mute);font-size:13px;margin:10px 2px 0}
+</style>
+<main class="wrap">
+<section>
+  <div id="stage" class="screen">
+    <div id="player"></div>
+    <video id="lv" playsinline hidden></video>
+    <div id="idle" class="idle"><div><b>Joe是要歡唱</b><p>右邊點一首歌開始：貼 YouTube 網址，或從「歌庫」點自己的檔案</p></div></div>
+    <div id="ovTop" class="ov top hide"><span class="now" id="nowT"></span></div>
+    <div class="ov bot"><span class="nx" id="nextT"></span></div>
+    <div id="remote" class="remote" hidden><div><b>MV 正在電視畫面播放</b><p>這裡繼續點歌、切歌、調音量就好</p></div></div>
+    <div id="unlock" class="remote" hidden style="cursor:pointer"><div><b>點一下畫面開始</b><p>瀏覽器要求先點一下才能出聲音。雙擊畫面可全螢幕。</p></div></div>
+  </div>
+  <div class="ctl" id="ctl">
+    <button id="bPlay" class="pri">暫停</button>
+    <button id="bRe">重唱</button>
+    <button id="bNext">切歌</button>
+    <button id="bChan" title="很多 KTV 檔案一邊聲道是原唱、另一邊是伴唱">聲道：原始</button>
+    <button id="bClap">掌聲</button>
+    <button id="bFull">全螢幕</button>
+    <label class="vol">音量<input type="range" id="vol" min="0" max="100" value="80" aria-label="音量"></label>
+  </div>
+  <p class="keys">快捷鍵：空白鍵 暫停／播放 · N 切歌 · R 重唱 · V 切換聲道 · F 全螢幕 · C 掌聲</p>
+</section>
+
+<style>
+.panel{background:var(--pan);border-radius:14px;display:flex;flex-direction:column;max-height:calc(100vh - 120px);min-height:520px}
+@media(max-width:900px){.panel{max-height:none}}
+.tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;color:var(--mute);padding:8px 2px;font-size:14px;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--pan2);color:var(--ink);font-weight:700}
+.tabs .n{display:inline-block;min-width:20px;background:var(--rose);color:#fff;border-radius:99px;font-size:12px;margin-inline-start:3px;padding:0 5px}
+.tabs .n:empty{display:none}
+.tp{padding:14px;overflow:auto;flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row input{flex:1;min-width:160px}
+.row button{flex:none;white-space:nowrap}
+.hint{color:var(--mute);font-size:14px;margin:8px 0}
+.hint a{color:var(--gold)}
+.hint b{color:var(--ink)}
+.chk{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px;margin:10px 0;min-height:32px}
+.chk input{width:18px;height:18px;accent-color:var(--gold)}
+ul.list,ol.list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.it{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;background:var(--pan2);border-radius:10px;padding:8px}
+.it img,.it .ph{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#000}
+.it .ph{display:grid;place-content:center;background:var(--line);color:var(--gold);font-weight:900;font-size:14px}
+.it .num{width:34px;text-align:center;font-weight:900;color:var(--gold);font-size:20px}
+.it .t{font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.it .s{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.it .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.it .acts button{min-height:36px;padding:6px 10px;font-size:14px;background:var(--line)}
+.it .acts button.pri{background:var(--gold)}
+.it.now{outline:2px solid var(--gold)}
+.it.slim{grid-template-columns:minmax(0,1fr)}
+.empty{color:var(--mute);text-align:center;padding:28px 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{min-height:36px;padding:6px 12px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--gold);color:#2a1105;font-weight:700}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--line);color:var(--mute);margin-inline-start:6px;vertical-align:2px}
+.tag.ok{background:#2d6a3e;color:#dff5e4}
+a.btn{display:inline-flex;align-items:center;min-height:36px;padding:6px 10px;font-size:14px;border-radius:10px;background:var(--line);color:var(--ink);text-decoration:none}
+a.btn:hover{background:var(--pan)}
+.dir{background:var(--pan2);border-radius:10px;padding:12px;margin-bottom:10px}
+.dir b{color:var(--gold)}
+details{margin-top:16px;color:var(--mute)}
+details summary{cursor:pointer;min-height:36px}
+details textarea{height:120px;font-size:13px;margin:8px 0}
+</style>
+<aside class="panel">
+  <div class="tabs" role="tablist">
+    <button data-t="add" aria-selected="true">點歌</button>
+    <button data-t="local" aria-selected="false">歌庫</button>
+    <button data-t="hot" aria-selected="false">熱門</button>
+    <button data-t="queue" aria-selected="false">已點<span class="n" id="qn"></span></button>
+    <button data-t="lib" aria-selected="false">歌本</button>
+    <button data-t="hist" aria-selected="false">唱過</button>
+  </div>
+
+  <div class="tp" id="t-add">
+    <form id="f" class="row">
+      <input type="text" id="q" placeholder="貼 YouTube 網址，或輸入歌名" autocomplete="off">
+      <button class="pri" type="submit">加入</button>
+    </form>
+    <label class="chk"><input type="checkbox" id="addKtv" checked>搜尋時自動加上「KTV」</label>
+    <div id="results"><p class="hint">可以一次貼好幾個網址（一行一個）。設定裡填了 YouTube API 金鑰，就能直接用歌名搜尋、匯入整個播放清單。</p></div>
+  </div>
+
+  <div class="tp" id="t-local" hidden>
+    <div class="dir" id="dirBox"></div>
+    <div class="row"><input type="search" id="locq" placeholder="搜尋歌名或歌手"><button id="rescan">重新掃描</button></div>
+    <ul class="list" id="loc"></ul>
+  </div>
+
+  <div class="tp" id="t-hot" hidden>
+    <div class="chips" id="hotCats"></div>
+    <div class="row"><input type="search" id="hotq" placeholder="搜尋歌名或歌手"><button id="hotCopy" title="複製成「歌手 - 歌名」清單，方便找檔案和命名">複製清單</button></div>
+    <label class="chk"><input type="checkbox" id="hotMissing">只看歌庫還沒有的</label>
+    <p class="hint" id="hotInfo"></p>
+    <ul class="list" id="hot"></ul>
+    <p class="hint">近期熱門參考好樂迪、銀櫃 2025 年 10 月國語點播排行與 KKBOX 2025 年度榜，再加上 KTV 常青經典、對唱和台語歌整理而成。</p>
+  </div>
+
+  <div class="tp" id="t-queue" hidden>
+    <div class="row"><button id="shuffle">隨機排序</button><button id="clearQ">清空</button></div>
+    <ol class="list" id="queue"></ol>
+  </div>
+
+  <div class="tp" id="t-lib" hidden>
+    <input type="search" id="libq" placeholder="搜尋歌本">
+    <ul class="list" id="lib"></ul>
+    <details>
+      <summary>匯入／匯出歌本</summary>
+      <textarea id="libJson" aria-label="歌本資料"></textarea>
+      <div class="row"><button id="libCopy">複製</button><button id="libImport">匯入（合併）</button></div>
+      <p class="hint">複製後存成文字檔備份，或貼到另一台電腦匯入。</p>
+    </details>
+  </div>
+
+  <div class="tp" id="t-hist" hidden>
+    <ul class="list" id="hist"></ul>
+  </div>
+</aside>
+</main>
+
+<style>
+dialog{background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:min(560px,92vw);padding:20px}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 10px;font-size:22px}
+dialog label{display:block;margin:12px 0 6px;font-weight:500}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--gold);color:#2a1105;font-weight:700;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:90vw;text-align:center;z-index:9}
+#toast.on{opacity:1}
+body.scr header,body.scr #ctl,body.scr .keys,body.scr .panel{display:none}
+body.scr{background:#000}
+body.scr .wrap{display:block;padding:0;max-width:none}
+body.scr .screen{border-radius:0;aspect-ratio:auto;height:100vh}
+</style>
+<dialog id="set">
+  <h2>設定</h2>
+  <label for="apiKey">YouTube Data API 金鑰（選填）</label>
+  <input type="password" id="apiKey" placeholder="AIza…" autocomplete="off">
+  <p class="hint">有金鑰就能在這裡直接用歌名搜尋，結果只列出允許嵌入播放的影片。金鑰只存在這台電腦的瀏覽器。</p>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button id="setClose" class="pri">完成</button></div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const SCREEN=location.hash==='#screen';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const bc=('BroadcastChannel' in self)?new BroadcastChannel('home-ktv'):null;
+let tt;
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)};
+const CHAN=['聲道：原始','聲道：左','聲道：右'];
+
+/* ================= 播放層（點歌台、電視畫面共用） ================= */
+const V=$('lv');
+let player=null,ready=false,pending=null,vol=ls.get('ktv.vol',80),ovTimer,kind='yt',vurl=null,chan=0;
+let emit=()=>{};
+const ERR={2:'影片網址有誤',5:'播放器錯誤',100:'影片已不存在或設為私人',101:'這支影片禁止在其他網站播放',150:'這支影片禁止在其他網站播放',local:'這個檔案格式瀏覽器播不了'};
+
+function showTitle(title,next){
+  $('nowT').textContent=title||'';nextLabel(next);
+  const o=$('ovTop');o.classList.remove('hide');clearTimeout(ovTimer);ovTimer=setTimeout(()=>o.classList.add('hide'),7000);
+}
+function nextLabel(n){$('nextT').textContent=n?'下一首：'+n:''}
+function ytLoad(id,start){if(!ready){pending=[id,start];return}player.loadVideoById({videoId:id,startSeconds:start||0})}
+function ytStop(){pending=null;if(ready)try{player.stopVideo()}catch{}}
+window.onYouTubeIframeAPIReady=()=>{
+  player=new YT.Player('player',{width:'100%',height:'100%',
+    playerVars:{autoplay:1,rel:0,playsinline:1,iv_load_policy:3,fs:0},
+    events:{
+      onReady(){ready=true;player.setVolume(vol);if(pending){const p=pending;pending=null;if(kind==='yt')ytLoad(...p)}},
+      onStateChange(e){if(kind!=='yt')return;emit('state',{s:e.data});if(e.data===0)emit('ended')},
+      onError(e){if(kind==='yt')emit('error',{c:e.data})}
+    }});
+};
+V.addEventListener('ended',()=>kind==='local'&&emit('ended'));
+V.addEventListener('error',()=>kind==='local'&&V.getAttribute('src')&&emit('error',{c:'local'}));
+V.addEventListener('play',()=>kind==='local'&&emit('state',{s:1}));
+V.addEventListener('pause',()=>kind==='local'&&!V.ended&&emit('state',{s:2}));
+
+/* 音效與聲道 */
+let ac,graph=null;
+function getAC(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ac=ac||new C();ac.resume?.();return ac}
+function setChan(c){
+  chan=c;
+  if(!graph){
+    if(c===0)return;
+    const a=getAC();if(!a)return;
+    const src=a.createMediaElementSource(V),sp=a.createChannelSplitter(2),mg=a.createChannelMerger(2);
+    const g={};['LL','LR','RL','RR'].forEach(k=>g[k]=a.createGain());
+    src.connect(sp);
+    sp.connect(g.LL,0);g.LL.connect(mg,0,0);sp.connect(g.LR,0);g.LR.connect(mg,0,1);
+    sp.connect(g.RL,1);g.RL.connect(mg,0,0);sp.connect(g.RR,1);g.RR.connect(mg,0,1);
+    mg.connect(a.destination);graph=g;
+  }
+  const m=[[1,0,0,1],[1,1,0,0],[0,0,1,1]][c];
+  ['LL','LR','RL','RR'].forEach((k,i)=>graph[k].gain.value=m[i]);
+}
+function clap(){
+  const a=getAC();if(!a)return;
+  const sr=a.sampleRate,len=3,buf=a.createBuffer(1,sr*len,sr),d=buf.getChannelData(0);
+  for(let k=0;k<220;k++){
+    const st=Math.floor(Math.random()*sr*(len-.1)),env=Math.max(0,1-st/(sr*len))**.7,amp=.25+Math.random()*.35;
+    for(let i=0;i<sr*.03&&st+i<d.length;i++)d[st+i]+=(Math.random()*2-1)*Math.exp(-i/(sr*.004))*env*amp;
+  }
+  const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+  s.buffer=buf;f.type='bandpass';f.frequency.value=1600;f.Q.value=.5;g.gain.value=.9;
+  s.connect(f).connect(g).connect(a.destination);s.start();
+}
+function curTime(){try{return Math.floor(kind==='local'?V.currentTime:(ready?player.getCurrentTime():0))||0}catch{return 0}}
+
+/* 執行一個指令：在本頁播，或電視畫面收到後播 */
+function run(m){
+  switch(m.cmd){
+    case 'load':
+      $('idle').hidden=true;showTitle(m.title,m.next);
+      if(m.kind==='local'){
+        kind='local';ytStop();
+        if(vurl)URL.revokeObjectURL(vurl);
+        vurl=URL.createObjectURL(m.blob);V.hidden=false;V.src=vurl;V.volume=vol/100;
+        V.addEventListener('loadedmetadata',()=>{if(m.start)V.currentTime=m.start},{once:true});
+        V.play().catch(()=>{});
+      }else{
+        kind='yt';V.pause();V.hidden=true;V.removeAttribute('src');V.load();ytLoad(m.id,m.start);
+      }
+      break;
+    case 'toggle':
+      if(kind==='local')V.paused?V.play().catch(()=>{}):V.pause();
+      else if(ready)player.getPlayerState()===1?player.pauseVideo():player.playVideo();
+      break;
+    case 'pause':kind==='local'?V.pause():ready&&player.pauseVideo();break;
+    case 'restart':
+      if(kind==='local'){V.currentTime=0;V.play().catch(()=>{})}
+      else if(ready){player.seekTo(0,true);player.playVideo()}
+      break;
+    case 'stop':
+      ytStop();V.pause();V.hidden=true;V.removeAttribute('src');V.load();
+      $('idle').hidden=false;$('nowT').textContent='';nextLabel('');break;
+    case 'vol':vol=m.v;V.volume=m.v/100;if(ready){player.setVolume(m.v);if(m.v>0)player.unMute()}break;
+    case 'chan':setChan(m.c);break;
+    case 'clap':clap();break;
+    case 'next':nextLabel(m.next);break;
+  }
+}
+
+/* ================= 電視畫面模式 ================= */
+if(SCREEN){
+  document.body.classList.add('scr');document.title='Joe是要歡唱 · 電視畫面';
+  let unlocked=false,queued=[];
+  $('unlock').hidden=false;
+  $('unlock').addEventListener('click',()=>{unlocked=true;getAC();$('unlock').hidden=true;queued.forEach(run);queued=[]});
+  $('stage').addEventListener('dblclick',()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})});
+  emit=(ev,d={})=>bc?.postMessage({ev,...d});
+  bc&&(bc.onmessage=({data:m})=>{
+    if(m.cmd==='ping'){bc.postMessage({ev:'hb'});return}
+    if(!m.cmd)return;
+    if(!unlocked&&m.cmd==='load'){queued=queued.filter(x=>x.cmd!=='load');queued.push(m);$('idle').hidden=true;showTitle(m.title,m.next);return}
+    if(!unlocked&&m.cmd==='chan'){queued.push(m);return}
+    run(m);
+  });
+  setInterval(()=>bc?.postMessage({ev:'hb'}),1500);
+  bc?.postMessage({ev:'hello'});
+}
+
+/* ================= 點歌台模式 ================= */
+else{
+  let queue=ls.get('ktv.queue',[]),lib=ls.get('ktv.lib',[]),hist=ls.get('ktv.hist',[]),now=ls.get('ktv.now',null);
+  let screenSeen=0,playing=false;
+  chan=0;
+  const remote=()=>Date.now()-screenSeen<4500;
+  const save=()=>{ls.set('ktv.queue',queue);ls.set('ktv.lib',lib);ls.set('ktv.hist',hist);ls.set('ktv.now',now)};
+  const uid=()=>Math.random().toString(36).slice(2,9);
+  const kOf=s=>s.kind||'yt';
+  const label=s=>s.artist?`${s.title} - ${s.artist}`:s.title;
+  const thumbHTML=s=>kOf(s)==='local'?'<div class="ph">歌庫</div>':`<img loading="lazy" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(s.id)}/mqdefault.jpg">`;
+  const send=m=>bc?.postMessage(m);
+  const exec=m=>remote()?send(m):run(m);
+
+  emit=(ev,d={})=>{if(remote())return;handle({ev,...d})};
+  function handle(m){
+    if(m.ev==='state'){playing=m.s===1;$('bPlay').textContent=playing?'暫停':'播放'}
+    if(m.ev==='ended')next();
+    if(m.ev==='error'){toast((ERR[m.c]||'無法播放')+'，自動跳下一首');setTimeout(next,1200)}
+  }
+
+  /* ---------- 本機歌庫 ---------- */
+  const OK=/\.(mp4|m4v|webm|mkv|mov|mp3|m4a|aac|wav|ogg|flac)$/i,BAD=/\.(mpg|mpeg|vob|dat|avi|wmv|rmvb|rm|flv|ts|3gp)$/i;
+  let dirH=null,files=new Map(),songs=[],badCount=0,lastScan=0,scanning=false;
+  const idb=(()=>{let p;const db=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('joe-ktv',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+    const tx=(mode,fn)=>db().then(d=>new Promise((res,rej)=>{const t=d.transaction('kv',mode),r=fn(t.objectStore('kv'));t.oncomplete=()=>res(r?.result);t.onerror=()=>rej(t.error)}));
+    return{get:k=>tx('readonly',s=>s.get(k)),set:(k,v)=>tx('readwrite',s=>s.put(v,k))}})();
+  function parseName(path){
+    const parts=path.split('/'),file=parts.pop(),base=file.replace(/\.[^.]+$/,'').replace(/^\s*\d+[\s._-]+(?=\D)/,'').trim();
+    const folder=parts[parts.length-1]||'';
+    const m=base.split(/\s+[-–—]\s+|\s*[-–—_]\s*/);
+    if(m.length>=2)return{artist:m[0].trim(),title:m.slice(1).join(' ').trim()};
+    return{artist:folder,title:base};
+  }
+  function dirBox(state){
+    const b=$('dirBox');
+    if(!('showDirectoryPicker' in window)){b.innerHTML='<p class="hint" style="margin:0">這個瀏覽器不支援讀取本機資料夾。請用電腦版 <b>Chrome</b> 或 <b>Edge</b> 打開這個網頁。</p>';return}
+    if(state==='none')b.innerHTML='<p class="hint" style="margin:0 0 10px">選一個放 MV 的資料夾，裡面（含子資料夾）的影片會自動列出來。檔名建議用「<b>歌手 - 歌名.mp4</b>」，就能用歌手或歌名搜尋。影片不會上傳到任何地方。</p><button class="pri" id="pickDir">選擇歌曲資料夾</button>';
+    else if(state==='ask')b.innerHTML=`<p class="hint" style="margin:0 0 10px">上次用的資料夾是 <b>${esc(dirH.name)}</b>。瀏覽器要你再按一次允許讀取（跳出視窗時可選「每次造訪都允許」，以後就不用再按）。</p><div class="row"><button class="pri" id="reDir">連接「${esc(dirH.name)}」</button><button id="pickDir">換別的資料夾</button></div>`;
+    else b.innerHTML=`<p class="hint" style="margin:0 0 10px">資料夾 <b>${esc(dirH.name)}</b>：${scanning?'掃描中…':`共 <b>${songs.length}</b> 首可播放`}${badCount?`，另有 ${badCount} 個檔案是瀏覽器播不了的格式（如 mpg、avi、vob、dat），需要先轉成 mp4`:''}。新歌直接丟進這個資料夾，切回這個網頁就會自動出現。</p><button id="pickDir">換別的資料夾</button>`;
+    $('pickDir')?.addEventListener('click',pickDir);
+    $('reDir')?.addEventListener('click',async()=>{try{if(await dirH.requestPermission({mode:'read'})==='granted')scan()}catch{toast('沒有取得資料夾權限')}});
+  }
+  async function pickDir(){
+    try{dirH=await window.showDirectoryPicker({id:'joe-ktv',mode:'read'});await idb.set('dir',dirH).catch(()=>{});scan()}
+    catch(e){if(e.name!=='AbortError')toast('無法開啟資料夾：'+e.message)}
+  }
+  async function scan(){
+    if(!dirH||scanning)return;
+    scanning=true;dirBox('ok');
+    const nf=new Map();let bad=0;
+    const walk=async(h,pre,depth)=>{for await(const[name,e]of h.entries()){
+      if(name.startsWith('.'))continue;
+      if(e.kind==='directory'){if(depth<6)await walk(e,pre+name+'/',depth+1)}
+      else if(OK.test(name))nf.set(pre+name,e);else if(BAD.test(name))bad++}};
+    try{await walk(dirH,'',0)}catch(e){toast('掃描失敗：'+e.message)}
+    files=nf;badCount=bad;lastScan=Date.now();scanning=false;
+    songs=[...files.keys()].map(p=>({kind:'local',id:p,...parseName(p)})).sort((a,b)=>a.artist.localeCompare(b.artist,'zh-Hant')||a.title.localeCompare(b.title,'zh-Hant'));
+    dirBox('ok');renderLocal();
+  }
+  async function initDir(){
+    if(!('showDirectoryPicker' in window)){dirBox();return}
+    try{dirH=await idb.get('dir')}catch{}
+    if(!dirH){dirBox('none');renderLocal();return}
+    try{if(await dirH.queryPermission({mode:'read'})==='granted'){scan();return}}catch{}
+    dirBox('ask');renderLocal();
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dirH&&files.size+badCount>=0&&Date.now()-lastScan>20000&&lastScan)scan()});
+  $('rescan').onclick=()=>dirH?scan():pickDir();
+  $('locq').oninput=renderLocal;
+  function renderLocal(){
+    const f=$('locq').value.trim().toLowerCase();
+    const L=songs.filter(s=>!f||(s.title+' '+s.artist+' '+s.id).toLowerCase().includes(f));
+    const show=L.slice(0,300);
+    $('loc').innerHTML=!songs.length?`<li class="empty">${dirH?(scanning?'掃描中…':'這個資料夾裡還沒有可播放的影片'):'還沒選資料夾'}</li>`
+      :!L.length?'<li class="empty">找不到符合的歌</li>'
+      :show.map(s=>`<li class="it slim"><div><div class="t">${esc(s.title)}</div><div class="s">${esc(s.artist||'')}</div>${acts(s)}</div></li>`).join('')+(L.length>300?`<li class="empty">還有 ${L.length-300} 首，請用上面的搜尋縮小範圍</li>`:'');
+    renderHot();
+  }
+
+  /* ---------- 熱門歌單 ---------- */
+  const HOT_CATS={new:'近期熱門',classic:'常青經典',duet:'男女對唱',tw:'台語'};
+  const HOT=`new|看著我的眼睛說|張遠
+new|跳樓機|LBI利比
+new|愛情的大壞蛋|美秀集團
+new|離開的一路上|理想混蛋
+new|像晴天像雨天|汪蘇瀧
+new|有一種遺憾叫我們|于冬然
+new|太陽與地球|盧廣仲
+new|幸福在歌唱|A-Lin
+new|數到十|曾沛慈
+new|任性|五月天
+new|那天下雨了|周杰倫
+new|離開我的依賴|王艷薇
+new|天后|陳勢安
+new|如果可以|韋禮安
+new|刻在我心底的名字|盧廣仲
+new|幾分之幾|盧廣仲
+new|都是 weather 你|JOYCE就以斯
+new|去年下的那場雪|派偉俊
+new|我很好騙|動力火車
+new|嘉賓|張遠
+new|怎麼了|周興哲
+new|字字句句|盧盧快閉嘴
+new|我走後|en
+new|唯一|鄧紫棋
+classic|擱淺|周杰倫
+classic|晴天|周杰倫
+classic|告白氣球|周杰倫
+classic|七里香|周杰倫
+classic|不能說的秘密|周杰倫
+classic|愛錯|王力宏
+classic|淚橋|伍佰
+classic|挪威的森林|伍佰
+classic|浪人情歌|伍佰
+classic|癡心絕對|李聖傑
+classic|我懷唸的|孫燕姿
+classic|遇見|孫燕姿
+classic|天黑黑|孫燕姿
+classic|雨愛|楊丞琳
+classic|倒帶|蔡依林
+classic|說愛你|蔡依林
+classic|玫瑰少年|蔡依林
+classic|十年|陳奕迅
+classic|K歌之王|陳奕迅
+classic|淘汰|陳奕迅
+classic|愛情轉移|陳奕迅
+classic|聽海|張惠妹
+classic|記得|張惠妹
+classic|可惜不是你|梁靜茹
+classic|勇氣|梁靜茹
+classic|分手快樂|梁靜茹
+classic|會呼吸的痛|梁靜茹
+classic|江南|林俊傑
+classic|修煉愛情|林俊傑
+classic|她說|林俊傑
+classic|小幸運|田馥甄
+classic|你就不要想起我|田馥甄
+classic|泡沫|鄧紫棋
+classic|光年之外|鄧紫棋
+classic|隱形的翅膀|張韶涵
+classic|傷心的人別聽慢歌|五月天
+classic|溫柔|五月天
+classic|我不願讓你一個人|五月天
+classic|有一種悲傷|A-Lin
+classic|給我一個理由忘記|A-Lin
+classic|以後別做朋友|周興哲
+classic|你，好不好？|周興哲
+classic|最熟悉的陌生人|蕭亞軒
+classic|忽然之間|莫文蔚
+duet|手心的薔薇|林俊傑、鄧紫棋
+duet|珊瑚海|周杰倫、梁心頤
+duet|不該|周杰倫、張惠妹
+duet|屋頂|周杰倫、溫嵐
+duet|小酒窩|林俊傑、蔡卓妍
+duet|你是我心內的一首歌|王力宏、Selina
+duet|廣島之戀|張洪量、莫文蔚
+duet|再會啦心愛的無緣的人|李千娜、黃奇斌
+tw|若無你我欲去佗位|黃奇斌
+tw|必巡|曾瑋中
+tw|運轉人生|邱軍
+tw|無你的將來|陳勢安
+tw|人生的歌|黃乙玲
+tw|家後|江蕙
+tw|浪子回頭|茄子蛋
+tw|愛情你比我想的閣較偉大|茄子蛋
+tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}});
+  let hotCat='all';
+  const norm=s=>String(s).toLowerCase().replace(/[\s，,、。.！!？?'"()（）\-–—_]/g,'');
+  const localFor=h=>{const t=norm(h.t),a=norm(h.a.split('、')[0]);return songs.find(s=>{const x=norm(s.title+s.artist+s.id);return x.includes(t)&&(!a||x.includes(a))})};
+  const hotFiltered=()=>{const f=norm($('hotq').value),miss=$('hotMissing').checked;
+    return HOT.filter(h=>(hotCat==='all'||h.c===hotCat)&&(!f||norm(h.t+h.a).includes(f))&&(!miss||!localFor(h)))};
+  $('hotCats').innerHTML=[['all','全部'],...Object.entries(HOT_CATS)].map(([k,v])=>`<button data-c="${k}" aria-pressed="${k==='all'}">${v}</button>`).join('');
+  $('hotCats').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;hotCat=b.dataset.c;$('hotCats').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderHot()};
+  $('hotq').oninput=renderHot;$('hotMissing').onchange=renderHot;
+  function renderHot(){
+    const L=hotFiltered(),have=HOT.filter(localFor).length,k=!!key();
+    $('hotInfo').innerHTML=`共 ${HOT.length} 首，歌庫已有 <b>${have}</b> 首。${k?'按「一鍵點歌」會自動挑第一個可播放的 YouTube 伴唱版。':'在「設定」填 YouTube API 金鑰後，可以一鍵直接點歌。'}`;
+    $('hot').innerHTML=L.length?L.map((h,i)=>{
+      const loc=localFor(h),idx=HOT.indexOf(h),q=encodeURIComponent(`${h.t} ${h.a.replace(/、/g,' ')} KTV`);
+      return `<li class="it slim"><div><div class="t">${esc(h.t)}<span class="tag${loc?' ok':''}">${loc?'歌庫已有':HOT_CATS[h.c]}</span></div><div class="s">${esc(h.a)}</div><div class="acts">
+        ${loc?`<button class="pri" data-a="add" ${sAttr(loc)}>點歌庫版</button><button data-a="top" ${sAttr(loc)}>插播</button>`:''}
+        ${k?`<button ${loc?'':'class="pri"'} data-h="${idx}">一鍵點歌</button>`:''}
+        <a class="btn" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">YouTube 找</a></div></div></li>`}).join('')
+      :'<li class="empty">沒有符合的歌</li>';
+  }
+  $('hot').addEventListener('click',async e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.h==null){listClick(e);return}
+    const h=HOT[+b.dataset.h];b.disabled=true;
+    try{const j=await api('search',{part:'snippet',type:'video',videoEmbeddable:'true',maxResults:5,q:`${h.t} ${h.a.replace(/、/g,' ')} KTV`,regionCode:'TW'});
+      const it=j.items[0];if(!it)toast('找不到「'+h.t+'」的可播放版本');else enqueue({kind:'yt',id:it.id.videoId,title:h.t,artist:h.a})}
+    catch(err){toast('搜尋失敗：'+err.message)}
+    b.disabled=false;
+  });
+  $('hotCopy').onclick=()=>{const txt=hotFiltered().map(h=>`${h.a.split('、')[0]} - ${h.t}`).join('\n');
+    navigator.clipboard?.writeText(txt).then(()=>toast(`已複製 ${hotFiltered().length} 首`),()=>toast('複製失敗'))};
+
+  /* ---------- 取得 YouTube 標題 ---------- */
+  const titleCache=ls.get('ktv.titles',{});
+  async function getTitle(id){
+    if(titleCache[id])return titleCache[id];
+    try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));
+      if(r.ok){const j=await r.json();if(j.title){titleCache[id]=j.title;ls.set('ktv.titles',titleCache);return j.title}}}catch{}
+    return null;
+  }
+
+  /* ---------- 播放控制 ---------- */
+  async function play(song){
+    const k=kOf(song);
+    const m={cmd:'load',kind:k,id:song.id,title:label(song),next:queue[0]?label(queue[0]):'',start:song.start||0};
+    delete song.start;
+    if(k==='local'){
+      const fh=files.get(song.id);
+      if(!fh){toast(dirH?'歌庫裡找不到「'+song.title+'」，跳下一首':'請先到「歌庫」連接資料夾');now=null;save();render();if(dirH)setTimeout(next,1200);return}
+      try{m.blob=await fh.getFile()}catch{toast('讀不到「'+song.title+'」，跳下一首');setTimeout(next,1200);return}
+    }
+    now=song;
+    hist.unshift({kind:k,id:song.id,title:song.title,artist:song.artist||'',at:Date.now()});hist=hist.slice(0,100);
+    save();render();exec(m);
+  }
+  function next(){
+    const s=queue.shift();
+    if(s)play(s);
+    else{now=null;save();render();exec({cmd:'stop'});toast('歌單唱完了，再點幾首吧')}
+  }
+  function syncNext(){const n=queue[0]?label(queue[0]):'';if(now)nextLabel(n);send({cmd:'next',next:now?n:''})}
+  function ensurePlaying(){if(!now&&queue.length)next()}
+
+  /* ---------- 和電視畫面溝通 ---------- */
+  bc&&(bc.onmessage=async({data:m})=>{
+    const was=remote();
+    if(m.ev==='hb'||m.ev==='hello')screenSeen=Date.now();
+    if(m.ev==='hello'||(!was&&remote())){
+      const t=now?curTime():0;
+      run({cmd:'pause'});$('remote').hidden=false;
+      send({cmd:'vol',v:vol});if(chan)send({cmd:'chan',c:chan});
+      if(now){const s={...now,start:t};const keep=now;await play(s);now=keep;hist.shift();save();render()}
+      toast('電視畫面已連上');return;
+    }
+    if(m.ev&&m.ev!=='hb'&&m.ev!=='hello'&&remote())handle(m);
+  });
+  setInterval(()=>{if(!remote()&&!$('remote').hidden){$('remote').hidden=true;toast('電視畫面已關閉，改在這裡播放')}},1500);
+  send({cmd:'ping'});
+
+  $('openScreen').onclick=()=>{
+    if(!bc){toast('這個瀏覽器不支援雙視窗，請用 Chrome 或 Edge');return}
+    const w=window.open(location.pathname+location.search+'#screen','ktvscreen','popup,width=1280,height=720');
+    toast(w?'把新視窗拖到電視上，點一下畫面，再雙擊全螢幕':'視窗被擋下了，請允許此網站開啟彈出式視窗');
+  };
+
+  /* ---------- 按鈕與快捷鍵 ---------- */
+  const doToggle=()=>now?exec({cmd:'toggle'}):ensurePlaying();
+  const doRestart=()=>exec({cmd:'restart'});
+  const doClap=()=>exec({cmd:'clap'});
+  const doFull=()=>{const s=$('stage');document.fullscreenElement?document.exitFullscreen():s.requestFullscreen?.().catch(()=>toast('無法全螢幕'))};
+  const doChan=()=>{
+    if(now&&kOf(now)==='yt'){toast('YouTube 影片沒辦法切聲道，只有歌庫裡的檔案可以');return}
+    chan=(chan+1)%3;$('bChan').textContent=CHAN[chan];$('bChan').classList.toggle('on',chan>0);
+    if(!remote())getAC();exec({cmd:'chan',c:chan});
+    toast(chan?'只播'+(chan===1?'左':'右')+'聲道（KTV 檔案常把原唱、伴唱分在左右兩邊）':'恢復原始聲道');
+  };
+  $('bPlay').onclick=doToggle;$('bRe').onclick=doRestart;$('bNext').onclick=next;$('bClap').onclick=doClap;$('bFull').onclick=doFull;$('bChan').onclick=doChan;
+  $('vol').value=vol;
+  $('vol').oninput=e=>{const v=+e.target.value;ls.set('ktv.vol',v);vol=v;exec({cmd:'vol',v})};
+  addEventListener('keydown',e=>{
+    if(e.target.closest('input,textarea,dialog')||e.ctrlKey||e.metaKey||e.altKey)return;
+    const k=e.key.toLowerCase();
+    if(k===' '){e.preventDefault();doToggle()}else if(k==='n')next();else if(k==='r')doRestart();else if(k==='f')doFull();else if(k==='c')doClap();else if(k==='v')doChan();
+  });
+
+  /* ---------- 加歌 ---------- */
+  function addToLib(s){
+    const x=lib.find(x=>x.id===s.id);
+    if(!x)lib.unshift({kind:kOf(s),id:s.id,title:s.title,artist:s.artist||'',added:Date.now()});
+    else if(s.title&&x.title.startsWith('YouTube '))x.title=s.title;
+  }
+  function enqueue(src,top){
+    const k=kOf(src),id=src.id;
+    const s={uid:uid(),kind:k,id,title:src.title||(k==='yt'&&titleCache[id])||('YouTube '+id),artist:src.artist||''};
+    top?queue.unshift(s):queue.push(s);
+    addToLib(s);save();render();
+    toast((top?'插播：':'已點：')+label(s));
+    if(k==='yt'&&s.title.startsWith('YouTube '))getTitle(id).then(t=>{if(!t)return;[...queue,...lib].forEach(q=>q.id===id&&(q.title=t));if(now?.id===id)now.title=t;save();render()});
+    if(!now)ensurePlaying();else syncNext();
+  }
+  function parseIds(txt){
+    const out=[],re=/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/g;let m;
+    while((m=re.exec(txt)))out.push(m[1]);
+    const t=txt.trim();
+    if(!out.length&&/^[\w-]{11}$/.test(t)&&/\d|[A-Z]|[-_]/.test(t))out.push(t);
+    return[...new Set(out)];
+  }
+  const key=()=>ls.get('ktv.key','');
+  async function api(path,params){
+    const u=new URL('https://www.googleapis.com/youtube/v3/'+path);
+    Object.entries({...params,key:key()}).forEach(([k,v])=>u.searchParams.set(k,v));
+    const r=await fetch(u);const j=await r.json();
+    if(!r.ok)throw new Error(j.error?.message||r.status);
+    return j;
+  }
+  function decode(s){const t=document.createElement('textarea');t.innerHTML=s;return t.value}
+  const sAttr=s=>`data-k="${esc(kOf(s))}" data-id="${esc(s.id)}" data-t="${esc(s.title)}" data-r="${esc(s.artist||'')}"`;
+  const acts=(s,extra='')=>`<div class="acts"><button class="pri" data-a="add" ${sAttr(s)}>點歌</button><button data-a="top" ${sAttr(s)}>插播</button>${extra}</div>`;
+  const fromBtn=b=>({kind:b.dataset.k||'yt',id:b.dataset.id,title:b.dataset.t,artist:b.dataset.r||''});
+  function showResults(items,head){
+    $('results').innerHTML=(head?`<p class="hint">${esc(head)}</p>`:'')+(items.length?`<ul class="list">${items.map(v=>`
+      <li class="it">${thumbHTML(v)}<div><div class="t">${esc(v.title)}</div><div class="s">${esc(v.ch||'')}</div>${acts(v,`<button data-a="save" ${sAttr(v)}>存歌本</button>`)}</div></li>`).join('')}</ul>`:'<p class="empty">找不到結果</p>');
+  }
+  const listClick=e=>{const b=e.target.closest('button[data-a]');if(!b||!b.dataset.id)return;const s=fromBtn(b),a=b.dataset.a;
+    if(a==='save'){addToLib(s);save();render();toast('已存入歌本')}
+    else if(a==='del'){lib=lib.filter(x=>x.id!==s.id);save();render();toast('已從歌本移除')}
+    else if(a==='add'||a==='top')enqueue(s,a==='top')};
+  ['results','loc','lib','hist'].forEach(i=>$(i).addEventListener('click',listClick));
+
+  $('f').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const txt=$('q').value.trim();if(!txt)return;
+    const ids=parseIds(txt),list=txt.match(/[?&]list=([\w-]+)/)?.[1];
+    if(ids.length){ids.forEach(id=>enqueue({kind:'yt',id}));$('q').value='';if(!list)return}
+    if(list){
+      if(!key()){if(!ids.length)toast('匯入播放清單需要先在設定填 API 金鑰');return}
+      try{
+        let items=[],tok='';
+        do{const j=await api('playlistItems',{part:'snippet',maxResults:50,playlistId:list,...(tok?{pageToken:tok}:{})});
+          items.push(...j.items.map(i=>({kind:'yt',id:i.snippet.resourceId.videoId,title:i.snippet.title,ch:i.snippet.videoOwnerChannelTitle})).filter(v=>v.title!=='Private video'&&v.title!=='Deleted video'));
+          tok=j.nextPageToken||''}while(tok&&items.length<200);
+        $('q').value='';showResults(items,`播放清單共 ${items.length} 首，可以逐首點，或`);
+        $('results').querySelector('.hint')?.insertAdjacentHTML('beforeend',' <button id="addAll" class="pri">全部點進去</button>');
+        $('addAll')?.addEventListener('click',()=>{items.forEach(v=>{const s={uid:uid(),kind:'yt',id:v.id,title:v.title,artist:''};queue.push(s);addToLib(s)});save();render();toast(`已點 ${items.length} 首`);if(!now)ensurePlaying();else syncNext()});
+      }catch(err){toast('播放清單讀取失敗：'+err.message)}
+      return;
+    }
+    const lq=txt.toLowerCase(),hits=songs.filter(s=>(s.title+' '+s.artist).toLowerCase().includes(lq)).length;
+    const q=txt+($('addKtv').checked&&!/ktv|卡拉|伴奏|伴唱|karaoke/i.test(txt)?' KTV':'');
+    const localNote=hits?`<p class="hint">歌庫裡有 <b>${hits}</b> 首符合「${esc(txt)}」，<button id="goLocal">看歌庫</button></p>`:'';
+    const bindLocal=()=>$('goLocal')?.addEventListener('click',()=>{$('locq').value=txt;renderLocal();tab('local')});
+    if(!key()){
+      $('results').innerHTML=localNote+`<p class="hint">還沒設定 API 金鑰，所以沒辦法在這裡搜尋 YouTube。先 <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener">到 YouTube 搜尋「${esc(q)}」</a>，複製影片網址貼回上面就能點歌。</p>`;
+      bindLocal();return;
+    }
+    $('results').innerHTML=localNote+'<p class="hint">搜尋中…</p>';bindLocal();
+    try{
+      const j=await api('search',{part:'snippet',type:'video',videoEmbeddable:'true',maxResults:20,q,regionCode:'TW',relevanceLanguage:'zh-Hant'});
+      j.items.forEach(i=>{titleCache[i.id.videoId]=decode(i.snippet.title)});ls.set('ktv.titles',titleCache);
+      showResults(j.items.map(i=>({kind:'yt',id:i.id.videoId,title:decode(i.snippet.title),ch:decode(i.snippet.channelTitle)})),`「${q}」的結果（只列出可嵌入播放的影片）`);
+      if(localNote){$('results').insertAdjacentHTML('afterbegin',localNote);bindLocal()}
+    }catch(err){$('results').innerHTML=localNote+`<p class="hint">搜尋失敗：${esc(err.message)}</p>`;bindLocal()}
+  });
+
+  /* ---------- 已點清單 ---------- */
+  $('queue').onclick=e=>{const b=e.target.closest('button[data-u]');if(!b)return;const i=queue.findIndex(q=>q.uid===b.dataset.u);if(i<0)return;
+    const a=b.dataset.a;
+    if(a==='del')queue.splice(i,1);
+    else if(a==='top')queue.unshift(...queue.splice(i,1));
+    else if(a==='up'&&i>0)[queue[i-1],queue[i]]=[queue[i],queue[i-1]];
+    else if(a==='now'){const[s]=queue.splice(i,1);play(s);return}
+    save();render();syncNext()};
+  $('shuffle').onclick=()=>{for(let i=queue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]]}save();render();syncNext()};
+  $('clearQ').onclick=()=>{if(!queue.length)return;const bak=queue;queue=[];save();render();syncNext();
+    $('queue').innerHTML='<li class="empty">已清空 <button id="undoQ">復原</button></li>';$('undoQ').onclick=()=>{queue=bak;save();render();syncNext()}};
+
+  /* ---------- 歌本 ---------- */
+  $('libq').oninput=render;
+  $('libCopy').onclick=()=>{navigator.clipboard?.writeText($('libJson').value).then(()=>toast('已複製'),()=>{$('libJson').select();toast('請按 Ctrl+C 複製')})};
+  $('libImport').onclick=()=>{try{const a=JSON.parse($('libJson').value);if(!Array.isArray(a))throw 0;let n=0;
+    a.forEach(x=>{if(!x||typeof x.id!=='string'||lib.some(y=>y.id===x.id))return;const k=x.kind==='local'?'local':'yt';if(k==='yt'&&!/^[\w-]{11}$/.test(x.id))return;
+      lib.push({kind:k,id:x.id,title:String(x.title||x.id),artist:String(x.artist||''),added:Date.now()});n++});save();render();toast(`匯入 ${n} 首新歌`)}catch{toast('格式不對，請貼上匯出的內容')}};
+
+  /* ---------- 分頁、設定 ---------- */
+  function tab(t){document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.t===t));document.querySelectorAll('.tp').forEach(p=>p.hidden=p.id!=='t-'+t)}
+  document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button[data-t]');if(b)tab(b.dataset.t)};
+  $('openSet').onclick=()=>{$('apiKey').value=key();$('set').showModal()};
+  $('setClose').onclick=()=>{ls.set('ktv.key',$('apiKey').value.trim());$('set').close();renderHot();toast('設定已儲存')};
+
+  /* ---------- 畫面 ---------- */
+  const fmt=ts=>{const d=new Date(ts);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+  function render(){
+    $('qn').textContent=queue.length||'';
+    $('queue').innerHTML=(now?`<li class="it now"><span class="num">唱</span><div><div class="t">${esc(label(now))}</div><div class="s">正在播放</div></div></li>`:'')+
+      (queue.length?queue.map((s,i)=>`<li class="it"><span class="num">${i+1}</span><div><div class="t">${esc(label(s))}</div><div class="s">${kOf(s)==='local'?'歌庫':'YouTube'}</div><div class="acts">
+        <button data-a="now" data-u="${esc(s.uid)}">馬上唱</button><button data-a="top" data-u="${esc(s.uid)}">置頂</button><button data-a="up" data-u="${esc(s.uid)}">上移</button><button data-a="del" data-u="${esc(s.uid)}">刪除</button></div></div></li>`).join('')
+      :'<li class="empty">還沒有點歌</li>');
+    const f=$('libq').value.trim().toLowerCase(),L=lib.filter(s=>!f||label(s).toLowerCase().includes(f));
+    $('lib').innerHTML=L.length?L.map(s=>`<li class="it">${thumbHTML(s)}<div><div class="t">${esc(label(s))}</div>${acts(s,`<button data-a="del" ${sAttr(s)}>移除</button>`)}</div></li>`).join('')
+      :`<li class="empty">${lib.length?'找不到符合的歌':'點過的歌會自動存進歌本'}</li>`;
+    if(document.activeElement!==$('libJson'))$('libJson').value=JSON.stringify(lib.map(({kind,id,title,artist})=>({kind,id,title,artist})));
+    $('hist').innerHTML=hist.length?hist.map(s=>`<li class="it">${thumbHTML(s)}<div><div class="t">${esc(label(s))}</div><div class="s">${fmt(s.at)}</div>${acts(s)}</div></li>`).join('')
+      :'<li class="empty">還沒唱過歌</li>';
+    renderHot();syncNext();
+  }
+  render();initDir();
+  if(now){
+    const resume=now;now=null;save();
+    $('idle').querySelector('b').textContent='上次唱到：'+label(resume);
+    $('idle').querySelector('p').textContent='按「播放」從頭繼續，或按「切歌」唱下一首';
+    $('bPlay').textContent='播放';
+    $('bPlay').onclick=()=>{$('bPlay').onclick=doToggle;play(resume)};
+  }
+}
+
+/* 載入 YouTube 播放器 */
+const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
+}
+</script>
+</body>
+</html>

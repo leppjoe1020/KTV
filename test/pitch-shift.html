@@ -1,0 +1,12 @@
+<!DOCTYPE html><script src="/lab/ss.js"></script><script src="/repo/test/synth.js"></script><script>
+async function shift(chs,sr,k,cfg){
+  const n=chs[0].length,pad=Math.ceil(sr*.5),c=new OfflineAudioContext(2,n+pad,sr);
+  const st=await SignalsmithStretch(c,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});
+  if(cfg)await st.configure(cfg);const lat=await st.latency();
+  await st.schedule({active:true,semitones:k,outputTime:0,output:0});
+  const b=c.createBuffer(2,n,sr);b.copyToChannel(chs[0],0);b.copyToChannel(chs[1]||chs[0],1);
+  const s=c.createBufferSource();s.buffer=b;s.connect(st).connect(c.destination);s.start();
+  const t=performance.now(),o=await c.startRendering();return{L:o.getChannelData(0),R:o.getChannelData(1),lat,ms:performance.now()-t}
+}
+const b64=f=>{const u=new Uint8Array(f.buffer,f.byteOffset,f.byteLength);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+</script>
