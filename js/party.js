@@ -3,17 +3,19 @@ class KtvStage{
   constructor(root,{fx}){
     this.root=root;this.sfx=fx;this.$=q=>root.querySelector(q);
     const mk=(id,tag='div')=>{const e=document.createElement(tag);e.id=id;e.hidden=true;root.appendChild(e);return e};
-    this.pitch=mk('pitch');this.pitch.innerHTML='<canvas width="260" height="60"></canvas><span></span>';this.relayEl=mk('relay');this.chip=mk('nyChip');
+    this.pitch=mk('pitch');this.pitch.innerHTML='<canvas width="260" height="60"></canvas><span></span>';this.relayEl=mk('relay');this.chip=mk('nyChip');this.noteEl=mk('tvNote');
     this.mini=mk('qrMini');this.sc=mk('scoreBox');this.sc.className='fill score';this.sc.style.zIndex=5;this.fly=mk('fly');this.fly.hidden=false;this.ny=mk('ny');this.cv=mk('fx','canvas');this.trail=[];this.parts=[];
     this.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   }
   static esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
   static qr(text){try{const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount();let d='';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x+2} ${y+2}h1v1h-1z`;return`<svg viewBox="0 0 ${n+4} ${n+4}" width="${n*5}" shape-rendering="crispEdges" role="img" aria-label="手機點歌 QR 碼"><path fill="#fff" d="M0 0h${n+4}v${n+4}H0z"/><path fill="#2a0a19" d="${d}"/></svg>`}catch{return''}}
   board(list,me,n=6){const e=KtvStage.esc;return list?.length?`<div class="top"><h3>今晚排行榜</h3><ol>${list.slice(0,n).map((s,i)=>`<li class="${s.id===me?'me':''}"><span>第${i+1}</span><span>${e(s.who||'神秘歌手')}<i>${e(s.title)}</i></span><em>${s.total}</em></li>`).join('')}</ol></div>`:''}
-  /* 待機海報：QR＋排行榜 */
+  /* 電視下緣的一句話：出狀況時告訴大家現在怎麼了，幾秒後自己收掉 */
+  note(x,ms=7000){clearTimeout(this.nt2);this.noteEl.hidden=!x;this.noteEl.textContent=x||'';if(x)this.nt2=setTimeout(()=>{this.noteEl.hidden=true},ms)}
+  /* 待機海報：QR＋排行榜。手機連不上時，QR 的位置改成說明怎麼用歌號點 */
   idle(d={}){
-    const el=this.$('#idle'),e=KtvStage.esc,q=d.qr?KtvStage.qr(d.qr):'',b=this.board(d.ranks,null,q?3:6);
-    el.innerHTML=`<div class="in${q||b?'':' solo'}"><div><b class="big">${e(d.head||'Joe是要歡唱')}</b><p class="sub">${e(d.sub||'點一首歌，開唱！')}</p></div>${q||b?`<div class="side">${q?`<div class="qr">${q}<strong>手機掃我點歌</strong></div>`:''}${b}</div>`:''}</div>`;
+    const el=this.$('#idle'),e=KtvStage.esc,q=d.qr?KtvStage.qr(d.qr):'',o=!q&&d.off?'<div class="qr off"><strong>手機點歌暫時連不上</strong><p>手機打開歌單看「歌號」，<br>到電腦鍵盤打號碼、按 Enter</p></div>':'',b=this.board(d.ranks,null,q||o?3:6);
+    el.innerHTML=`<div class="in${q||o||b?'':' solo'}"><div><b class="big">${e(d.head||'Joe是要歡唱')}</b><p class="sub">${e(d.sub||'點一首歌，開唱！')}</p></div>${q||o||b?`<div class="side">${o}${q?`<div class="qr">${q}<strong>手機掃我點歌</strong></div>`:''}${b}</div>`:''}</div>`;
   }
   /* 評分畫面。d：{r,song,who,ranks,id,next,say,tip,parts} */
   score(d,done){

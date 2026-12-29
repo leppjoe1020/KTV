@@ -53,3 +53,11 @@
 @keyframes pop{0%{transform:scale(1.5);opacity:.2}25%{transform:scale(1);opacity:1}100%{transform:scale(.97)}}
 #fx{position:absolute;inset:0;z-index:9;width:100%;height:100%;pointer-events:none}
 @container tv (max-width:520px){.idle .in{grid-template-columns:minmax(0,1fr);text-align:center}.idle .side .top{display:none}.score .top{display:none}}
+
+#tvNote{position:absolute;left:50%;bottom:9cqh;transform:translateX(-50%);z-index:9;max-width:86cqw;width:max-content;background:#fff;color:#8c1446;font-weight:900;border-radius:1.4cqw;padding:.5em 1.1em;font-size:max(13px,min(2.5cqw,4.4cqh));line-height:1.35;text-align:center;box-shadow:0 1cqh 4cqh #0007;pointer-events:none;overflow-wrap:anywhere}
+.qr.off p{margin:0;font-size:max(12px,min(1.9cqw,3.4cqh));font-weight:500;line-height:1.45}
+/* 超長歌名：最多兩行，不要把畫面撐壞 */
+.ov .now,.ov .nx{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.ov .nx{-webkit-line-clamp:1;border-radius:1.2em}
+.idle .sub{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow-wrap:anywhere}
+.score .next{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
