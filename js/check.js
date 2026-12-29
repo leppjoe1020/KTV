@@ -30,8 +30,10 @@ function ktvCheck(A){
   async function phone(id){
     if(!A.link)await A.startLink();const L=A.link;if(!L){set('phone','bad','手機點歌沒有啟動。請用平常的網址（https 開頭）打開點歌台。');return}
     const r=await L.test(7000);if(id!==run)return;const ok=r.filter(x=>x.ok),p4=ok.filter(x=>x.p443).length;window.ktvDebug.lines=r;
-    if(!ok.length){set('phone','bad',A.net?.()===false||navigator.onLine===false?'電腦沒有網路，手機點不了。先用歌號：鍵盤直接打號碼按 Enter。':'這個網路把線路都擋住了。電腦改連手機熱點，或先用歌號：鍵盤直接打號碼按 Enter。');return}
-    set('phone',ok.length===1?'warn':'ok',`${ok.length} 條線路真的收發成功（${p4} 條走一般網頁的埠），最快 ${Math.min(...ok.map(x=>x.ms))} 毫秒。${ok.length===1?'只剩一條，能用但沒有備援。':'拿手機掃 QR 點一首試試。'}`,['qr','看 QR'])}
+    // 每條線路的結果收在下面，要找人幫忙看時截這張圖就好
+    const each=`<details><summary>看每一條線路</summary>${r.map(x=>`<div>${x.ok?'通':'不通'}　${esc(x.name)}${x.p443?'（443）':''}　${x.ok?x.ms+' 毫秒':esc(x.why||'')}</div>`).join('')}</details>`;
+    if(!ok.length){set('phone','bad',(navigator.onLine===false?'電腦沒有網路，手機點不了。先用歌號：鍵盤直接打號碼按 Enter。':'這個網路把線路都擋住了。電腦改連手機熱點，或先用歌號：鍵盤直接打號碼按 Enter。')+each);return}
+    set('phone',ok.length===1||!p4?'warn':'ok',`${ok.length} 條線路真的收發成功（${p4} 條走一般網頁的埠），最快 ${Math.min(...ok.map(x=>x.ms))} 毫秒。${!p4?'這裡能用；家人的手機要是點不了，請他關掉 Wi-Fi 改用行動網路。':ok.length===1?'只剩一條，能用但沒有備援。':'拿手機掃 QR 點一首試試。'}`+each,['qr','看 QR'])}
   async function yt(id){
     if(A.now&&A.kOf(A.now)==='yt'&&A.playing)set('yt','ok','正在播 YouTube 的歌。');
     else{const r=await A.ytTest();if(id!==run)return;if(!r.ok){set('yt','bad',r.why==='load'||navigator.onLine===false?'連不到 YouTube。看一下 Wi-Fi；歌庫的歌不受影響。':r.why==='timeout'?'YouTube 播不動，可能網路太慢或被擋。先多準備幾首歌庫的歌。':'YouTube 播放器怪怪的（'+esc(r.why)+'）。重新整理一次再檢查。');return}set('yt','ok','真的播了一支測試影片，沒問題。')}

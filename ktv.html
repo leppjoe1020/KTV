@@ -251,6 +251,7 @@ body.scr #dirAsk{display:none}
 .chk-list li{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--pan2);border-radius:12px;padding:10px 12px}
 .chk-list li>em{font-style:normal;font-weight:900;border-radius:99px;text-align:center;padding:3px 6px;font-size:14px;background:#f3dfe6;color:var(--mute)}
 .chk-list li.ok>em{background:#0d8f86;color:#fff}.chk-list li.bad>em{background:#b3261e;color:#fff}.chk-list li.warn>em{background:var(--gold);color:#3b1602}
+#chkSum{color:var(--ink);font-size:18px;font-weight:700}.chk-list details{margin:4px 0 0}.chk-list summary{min-height:0;font-size:13px;color:var(--deep)}.chk-list details div{font-size:13px;font-weight:500;overflow-wrap:anywhere}
 .chk-list b{display:block}.chk-list small{display:block;color:var(--ink);font-size:14px;line-height:1.45}
 @media(max-width:520px){.chk-list li{grid-template-columns:4.6em minmax(0,1fr)}.chk-list li button{grid-column:2}}
 body.scr header,body.scr #ctl,body.scr .keys,body.scr .panel{display:none}
@@ -373,8 +374,12 @@ KA.onmiclost=()=>{ST.liveOff('麥克風斷線了');emit('mic',{st:'lost'})};
 const dur=()=>{try{return kind==='local'?V.duration||0:ready?player.getDuration()||0:0}catch{return 0}};
 let tok=0,tapT=0,lastT=0;
 /* 瀏覽器不讓自動出聲時才會看到。點哪裡、按哪個鍵都算 */
+let autoOK=false;const canAuto=()=>autoOK||!!navigator.userActivation?.hasBeenActive;
+const autoCheck=(async()=>{const C=window.AudioContext;if(!C)return false;try{const a=new C();await KtvSafe.wait(250);autoOK=a.state==='running';a.close().catch(()=>{})}catch{}return autoOK})();
 function needTap(){const u=$('unlock');if(!u.hidden)return;u.hidden=false}
-function tapped(){const u=$('unlock');if(u.hidden)return;if(SCREEN&&!unlocked){screenUnlock();return}u.hidden=true;getAC();wantPlay=true;if(kind==='local')V.play().catch(()=>{});else if(ready)try{player.playVideo()}catch{}}
+function tapped(e){const u=$('unlock');if(u.hidden)return;
+  if(e?.type==='keydown'){if(e.ctrlKey||e.metaKey||e.altKey||/^(F\d+|Escape|Tab|Shift|Control|Alt|Meta)$/.test(e.key))return;if(!e.target.closest?.('input,textarea,select')){e.preventDefault();e.stopImmediatePropagation()}}      // 這一下只用來開始，不要又被當成暫停
+  if(SCREEN&&!unlocked){screenUnlock();return}u.hidden=true;getAC();wantPlay=true;if(kind==='local')V.play().catch(()=>{});else if(ready)try{player.playVideo()}catch{}}
 addEventListener('pointerdown',tapped);addEventListener('keydown',tapped);
 const vplay=()=>V.play().catch(e=>{if(e.name==='NotAllowedError')needTap()});
 // 拔插 HDMI、喇叭、耳機：把聲音接回新的輸出
@@ -411,14 +416,14 @@ setInterval(()=>{
 function rawTime(){try{return(kind==='local'?V.currentTime:kind==='yt'&&ready?player.getCurrentTime():0)||0}catch{return 0}}
 const curTime=()=>Math.floor(rawTime());
 /* 播放端現在的樣子：點歌台重新整理、電視關掉重開，都靠這個接回來 */
-const pstate=()=>({tok,kind,id:cur.id,t:rawTime(),d:dur(),play:isPlaying,want:wantPlay,end:endTok===tok,sc:ST.scoring,un:unlocked,key:KA.key,chan,rdy:ready,fs:!!document.fullscreenElement||innerHeight>=screen.height-4,vis:!document.hidden});
+const pstate=()=>({tok,kind,id:cur.id,t:rawTime(),d:dur(),play:isPlaying,want:wantPlay,end:endTok===tok,sc:ST.scoring,un:unlocked,key:KA.key,chan,rdy:ready,fs:!!document.fullscreenElement||innerHeight>=screen.height-4&&innerWidth>=screen.width-4,vis:!document.hidden});
 /* 看門狗：該播卻沒有往前走，就通知點歌台處理；電腦睡醒就自己接著播 */
 const wd={t:-1,at:Date.now(),tick:Date.now(),said:0};
 setInterval(()=>{
   const n=Date.now(),t=rawTime(),was=wd.tick,nap=n-was>(document.hidden?90000:12000);wd.tick=n;
   if(nap){napAt=n;wd.at=n;if(kind!=='none'&&pauseAt>was-4000&&byUser<was-4000)wantPlay=true;if(wantPlay){if(KA.a)KA.ctx();if(kind==='local')vplay();else if(kind==='yt'&&ready)try{player.playVideo()}catch{}}emit('wake')}
   if(kind==='none'||!wantPlay||ending||ST.scoring||!unlocked||!$('unlock').hidden||t!==wd.t){wd.t=t;wd.at=n;wd.said=0;if(t)lastT=t;return}
-  const s=(n-wd.at)/1000;if(s>=3&&s-wd.said>=2){wd.said=s;emit('stall',{tok,s,t,kind,rdy:ready})}
+  const s=(n-wd.at)/1000;if(s>=3&&s-wd.said>=2){wd.said=s;if(kind==='yt'&&!ready)loadYT();emit('stall',{tok,s,t,kind,rdy:ready})}
 },1000);
 
 /* 執行一個指令：在本頁播，或電視畫面收到後播 */
@@ -435,7 +440,7 @@ function run(m){
         if(!m.paused)vplay();
       }else{
         kind='yt';V.pause();V.hidden=true;V.removeAttribute('src');V.load();ytLoad(m.id,m.start);
-        clearTimeout(tapT);tapT=setTimeout(()=>{if(kind==='yt'&&ready&&!isPlaying){try{const st=player.getPlayerState();if((st===-1||st===5)&&KtvSafe.net.up)needTap()}catch{}}},6000);
+        clearTimeout(tapT);tapT=setTimeout(()=>{if(kind==='yt'&&ready&&!isPlaying){try{const st=player.getPlayerState();if((st===-1||st===5)&&KtvSafe.net.up&&!canAuto())needTap()}catch{}}},6000);
       }
       break;
     case 'toggle':
@@ -445,7 +450,7 @@ function run(m){
       break;
     case 'pause':byUser=Date.now();wantPlay=false;kind==='local'?V.pause():ready&&player.pauseVideo();break;
     case 'restart':
-      KA.abortScore();relayBegin();wantPlay=true;
+      KA.abortScore();relayBegin();wantPlay=true;endTok=-1;
       if(kind==='local'){V.currentTime=0;V.play().catch(()=>{});if(!V.paused)scoreStart()}
       else if(ready){player.seekTo(0,true);player.playVideo()}
       break;
@@ -479,6 +484,7 @@ function screenUnlock(){unlocked=true;getAC();$('unlock').hidden=true;const q=qu
 function screenMode(){
   solo=false;document.body.classList.remove('solo');canPlayHere=()=>unlocked;emit=say;
   bc&&(bc.onmessage=({data:m})=>{
+    if(m.cmd)conAt=Date.now();
     if(m.cmd==='ping'){say('hb',{st:pstate()});return}
     if(m.cmd==='close'){window.close();return}
     if(!m.cmd)return;
@@ -489,10 +495,10 @@ function screenMode(){
   say('hello',{st:pstate()});watchConsole();
 }
 /* 點歌台被關掉：等 6 秒，沒有人重開就由電視畫面自己接手（歌不中斷、手機照樣能點） */
-let cwatch=null;
-function watchConsole(){cwatch?.();cwatch=KtvSafe.whenFree('ktv-console',async()=>{cwatch=null;await KtvSafe.wait(6000);if(solo)return;if(!unlocked||await KtvSafe.held('ktv-console')){setTimeout(()=>!solo&&watchConsole(),1000);return}goSolo()})}
-async function goSolo(){
-  const got=await KtvSafe.own('ktv-console',{onlost(){con.sleep();screenMode();ST.note('點歌台回來了',4000)}});if(!got){setTimeout(watchConsole,1500);return}
+let cwatch=null,conAt=Date.now(),first=true;
+function watchConsole(){cwatch?.();cwatch=KtvSafe.whenFree('ktv-console',async()=>{cwatch=null;await KtvSafe.wait(first?2500:6000);first=false;if(solo)return;if(!unlocked||await KtvSafe.held('ktv-console')){setTimeout(()=>!solo&&watchConsole(),1000);return}goSolo()})}
+async function goSolo(steal){
+  if(solo)return;const got=await KtvSafe.own('ktv-console',{steal,onlost(){con.sleep();screenMode();ST.note('點歌台回來了',4000)}});if(!got){setTimeout(watchConsole,1500);return}
   solo=true;document.body.classList.add('solo');con=con||makeConsole();con.wake(pstate());ST.note('點歌台被關掉了，先由電視接手。歌照唱，手機照樣能點',9000);
 }
 if(SCREEN){
@@ -503,8 +509,18 @@ if(SCREEN){
   KtvSafe.own('ktv-screen',{steal:true,onlost(){run({cmd:'stop'});emit=()=>{};if(bc)bc.onmessage=null;con?.sleep();window.close();document.body.innerHTML='<p style="color:#fff;padding:40px;font-size:24px">電視畫面已經換到另一個視窗，這個可以關掉。</p>'}});
   addEventListener('pagehide',()=>say('hb',{st:pstate()}));
   screenMode();KtvSafe.awake();
+  // 歌唱完了，點歌台 6 秒都沒有任何回應（分頁被瀏覽器凍結、當掉）：不等了，電視自己接
+  let endAt=0;setInterval(()=>{if(solo||!unlocked||endTok!==tok||ST.scoring||kind==='none'){endAt=0;return}if(!endAt)endAt=Date.now();if(Date.now()-endAt>6000&&conAt<endAt){endAt=0;goSolo(true)}},1000);
+  let nb='',nbT=0;const toCon=m=>solo?con.ui(m):bc?.postMessage(m),numNote=()=>{ST.note(nb?'歌號 '+nb+'，按 Enter 點歌':'',8000);clearTimeout(nbT);nbT=setTimeout(()=>{nb=''},8000)};
+  addEventListener('keydown',e=>{
+    if(!unlocked||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(e.repeat&&!k.startsWith('arrow'))return;
+    if(/^\d$/.test(k)&&(nb||k!=='0')){nb=(nb+k).slice(0,5);numNote();return}
+    if(nb&&k==='backspace'){nb=nb.slice(0,-1);numNote();return}
+    if(nb&&k==='enter'){const n=+nb;nb='';clearTimeout(nbT);toCon({ev:'num',n});return}
+    if(k==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{});return}
+    if([' ','n','r','c','v','0','arrowup','arrowdown'].includes(k)){e.preventDefault();toCon({ev:'kb',k})}});
   // 瀏覽器允許自動出聲（重新整理、Edge）就不必再點一下
-  (async()=>{const C=window.AudioContext;if(!C)return;const a=new C();await KtvSafe.wait(250);const ok=a.state==='running';a.close().catch(()=>{});if(ok&&!unlocked)screenUnlock()})();
+  autoCheck.then(ok=>{if(ok&&!unlocked)screenUnlock()});
 }
 
 /* ================= 點歌台模式 ================= */
@@ -566,9 +582,9 @@ function makeConsole(){
     if(!KtvSafe.net.up){park(m.t);return}
     stalling=true;const ok=await KtvSafe.probe();stalling=false;if(tk!==seq)return;
     if(!ok){KtvSafe.setNet(false);park(m.t);return}
-    // 外面有網路：可能是廣告或慢一點，多等一下；一直沒動才重載一次，再不行就換下一首
-    if(!m.rdy)loadYT();const lim=m.t<1?24:11;if(m.s>=7&&!now.slow){now.slow=1;note('這首讀很久，可能在跑廣告。不想等就按「切歌」',12000)}
-    if(m.s>=lim){if(!now.retry)play({...now,retry:1},{start:m.t,again:true});else{failN++;note(`「${now.title}」一直讀不到，換下一首`);goNext()}}
+    // 外面有網路：開頭不動多半是廣告，網頁分不出廣告和卡住，所以只提醒、等滿 60 秒才跳；唱到一半卡住就從原地重載一次
+    if(!m.rdy)loadYT();const mid=m.t>=1&&!now.retry;if(m.s>=7&&!now.slow){now.slow=1;note('這首還沒動，可能在跑廣告。不想等就按「切歌」',15000)}
+    if(mid&&m.s>=11)play({...now,retry:1},{start:m.t,again:true});else if(m.s>=60){failN++;note(`「${now.title}」一直讀不到，換下一首`);goNext()}
   }
   /* 網路斷了：YouTube 這首先放回隊伍最前面，改唱歌庫的 */
   function park(t){
@@ -591,16 +607,18 @@ function makeConsole(){
   KtvSafe.net.on=up=>{if(!alive)return;
     if(!up){toast('網路斷了。歌庫的歌不受影響');syncParty();return}
     loadYT();link?._k?.();syncParty();
-    if(now?.filler&&queue.some(q=>kOf(q)==='yt'&&q.start!=null)){note('網路回來了，接回剛剛那首');goNext()}
+    if(now?.filler&&queue.some(q=>kOf(q)==='yt')){note('網路回來了，接回剛剛那首');goNext()}
     else if(!now&&!waiting&&!resume&&queue.length)next();else note('網路回來了',4000)};
   /* 每秒對一次：點歌台以為的，和實際在播的，兜不攏就接回來 */
-  let odd=0;
+  let odd=0,idleN=0,started=false;
   function heal(){
     if(!alive)return;
     if(scr.on){if(++scr.miss>(scr.watch?20:4)){screenGone();return}send({cmd:'ping'})}                      // 數「問了沒回」的次數，不看時間：分頁被蓋住時瀏覽器會把計時器放慢到一分鐘一次
     const st=scr.on?scr.st:pstate();if(!st)return;
     if(now&&st.tok===seq&&!waiting){if(st.play&&st.t>4){failN=0;if(now.retry)now.retry=0}
       ls.set('ktv.pos',{tok:seq,uid:now.uid,t:st.t,d:st.d,at:Date.now(),want:st.want,key:keyNow,chan})}
+    if(now)started=true;
+    if(started&&!now&&!waiting&&!resume&&!opening&&queue.some(canPlay)){if(++idleN>4){idleN=0;next();return}}else idleN=0;
     const off=now&&!waiting&&!opening&&Date.now()-sentAt>2500&&(st.tok!==seq||st.kind==='none'||st.end);
     odd=off?odd+1:0;if(odd<3)return;odd=0;
     if(st.end&&st.tok===seq)goNext();else play(now,{start:lastPos(),again:true,key:keyNow});
@@ -849,7 +867,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   /* ---------- 播放控制 ---------- */
   let opening=false,holdT=0,yt0=0;
   async function play(song,{start=song.start||0,again=false,key:k0=0,paused=false}={}){
-    const k=kOf(song),tk=++seq;clearTimeout(waitT);clearTimeout(cutT);clearTimeout(errAt);clearTimeout(holdT);waiting=false;resume=null;resumeTxt=null;
+    const k=kOf(song),tk=++seq;clearTimeout(waitT);clearTimeout(cutT);clearTimeout(errAt);clearTimeout(holdT);waiting=false;resume=null;resumeTxt=null;started=true;
     song={...song};delete song.start;now=song;sentAt=Date.now();opening=true;
     const m={cmd:'load',kind:k,id:song.id,title:label(song),next:queue[0]?label(queue[0]):'',start,who:song.by||'',tok:tk,paused};
     if(k==='local'){
@@ -873,7 +891,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
     if(queue.length&&!KtvSafe.net.up&&libOK&&songs.length){                 // 隊伍裡都是 YouTube：從歌庫挑一首墊檔，不要冷場
       const s=songs[Math.floor(Math.random()*songs.length)];note('網路斷了，先來一首歌庫的。網路回來會自動接回',9000);play({...s,uid:uid(),by:'',filler:true});return}
     now=null;resumeTxt=null;
-    if(queue.length){resumeTxt=!KtvSafe.net.up?{head:'等網路回來',sub:'「'+label(queue[0])+'」是 YouTube 的歌，網路一通就自動開始'}:{head:'歌庫讀不到',sub:dirH?'檢查隨身碟有沒有插好，或在電腦上按「連接歌庫」':'在電腦的「歌庫」選歌曲資料夾'};holdT=setTimeout(()=>{if(!now&&queue.length)next()},3000)}
+    if(queue.length){resumeTxt=!KtvSafe.net.up?{head:'等網路回來',sub:'「'+label(queue[0])+'」是 YouTube 的歌，網路一通就自動開始'}:{head:'歌庫讀不到',sub:dirH?'檢查隨身碟有沒有插好，或在電腦上按「連接歌庫」':'在電腦的「歌庫」選歌曲資料夾'};holdT=setTimeout(function f(){if(!alive||now)return;if(queue.some(canPlay))next();else holdT=setTimeout(f,3000)},3000)}
     save();render();showKey(0);exec({cmd:'stop'});sendParty();if(!queue.length)toast('歌單唱完了，再點幾首吧')
   }
   function syncNext(){const n=queue[0]?label(queue[0]):'';if(now)nextLabel(n);send({cmd:'next',next:now?n:''})}
@@ -885,11 +903,12 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
     if(!alive)return;
     if(m.ev==='who'){say('iam',{solo});return}
     if(m.ev==='hb'||m.ev==='hello'){onScreen(m);return}
+    if(m.ev==='kb'||m.ev==='num'){ui(m);return}
     if(m.ev&&remote())handle(m);
   };
   function onScreen(m){
     scr.at=Date.now();scr.miss=0;const was=scr.on;scr.st=m.st||null;helloDone?.();
-    if(!scr.watch)scr.watch=KtvSafe.whenFree('ktv-screen',()=>{scr.watch=null;const t=Date.now();setTimeout(()=>{if(scr.at<=t)screenGone()},1100)});     // 視窗關了；1.1 秒內回來的是重新整理
+    if(!scr.watch)scr.watch=KtvSafe.whenFree('ktv-screen',()=>{scr.watch=null;const t=Date.now();setTimeout(()=>{if(scr.at>t)return;send({cmd:'ping'});setTimeout(()=>{if(scr.at<=t)screenGone()},400)},800)});     // 視窗關了；1.2 秒內回來的是重新整理
     const ready=!!m.st?.un;
     if(ready&&!was){scr.on=true;attach(m.st)}
     else if(was&&!ready){if(!scr.t)scr.t=setTimeout(()=>{scr.t=0;if(scr.on&&!scr.st?.un)screenGone('電視畫面要點一下才會出聲，先在這裡播')},700)}
@@ -916,8 +935,8 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   };
 
   /* ---------- 按鈕與快捷鍵 ---------- */
-  const doToggle=()=>now?exec({cmd:'toggle'}):resume?play(resume,{start:resumeAt}):ensurePlaying();
-  const doRestart=()=>exec({cmd:'restart'});
+  const doToggle=()=>waiting?skip():now?exec({cmd:'toggle'}):resume?play(resume,{start:resumeAt}):ensurePlaying();
+  const doRestart=()=>waiting&&now?play(now,{again:true,key:keyNow}):exec({cmd:'restart'});
   const doClap=()=>exec({cmd:'clap'});
   const doFull=()=>{const s=$('stage');document.fullscreenElement?document.exitFullscreen():s.requestFullscreen?.().catch(()=>toast('無法全螢幕'))};
   const doChan=()=>{
@@ -930,11 +949,15 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   $('vol').value=vol;
   $('vol').oninput=e=>{const v=+e.target.value;ls.set('ktv.vol',v);vol=v;exec({cmd:'vol',v})};
   addEventListener('keydown',e=>{
-    if(!alive||e.target.closest?.('input,textarea,dialog,select')||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(!alive||SCREEN||e.target.closest?.('input,textarea,dialog,select')||e.ctrlKey||e.metaKey||e.altKey)return;
     const k=e.key.toLowerCase();if(e.repeat&&!k.startsWith('arrow'))return;             // 按著不放只算一次
-    if(/^[1-9]$/.test(k)&&!SCREEN){e.preventDefault();tab('add');$('q').value=k;$('q').focus();return}      // 直接打歌號
-    if(k===' '){e.preventDefault();doToggle()}else if(k==='n')skip();else if(k==='arrowup'){e.preventDefault();setKeyTo(keyNow+1)}else if(k==='arrowdown'){e.preventDefault();setKeyTo(keyNow-1)}else if(k==='0')setKeyTo(0);else if(k==='r')doRestart();else if(k==='f')doFull();else if(k==='c')doClap();else if(k==='v')doChan();
+    if(/^[1-9]$/.test(k)){e.preventDefault();tab('add');$('q').value=k;$('q').focus();return}      // 直接打歌號
+    if(k===' '||k.startsWith('arrow'))e.preventDefault();if(k==='f')doFull();else ui({ev:'kb',k});
   });
+  /* 鍵盤指令：點歌台自己的、電視視窗轉過來的，走同一條路 */
+  function ui(m){
+    if(m.ev==='num'){const x=byNo(+m.n);if(x){enqueue(x);note('已點：'+label(x),4000)}else note('沒有 '+noTxt(+m.n)+' 這個歌號',4000);return}
+    const k=m.k;if(k===' ')doToggle();else if(k==='n')skip();else if(k==='arrowup')setKeyTo(keyNow+1);else if(k==='arrowdown')setKeyTo(keyNow-1);else if(k==='0')setKeyTo(0);else if(k==='r')doRestart();else if(k==='c')doClap();else if(k==='v')doChan()}
 
   /* ---------- 加歌 ---------- */
   function addToLib(s){
@@ -986,7 +1009,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   $('f').addEventListener('submit',async e=>{
     e.preventDefault();
     const txt=$('q').value.trim();if(!txt)return;
-    if(/^\d{1,4}$/.test(txt)){const x=byNo(+txt);if(x){enqueue(x);$('q').value='';return}toast('沒有 '+noTxt(+txt)+' 這個歌號');return}
+    if(/^\d{1,5}$/.test(txt)){const x=byNo(+txt);if(x){enqueue(x);$('q').value='';return}if(!songs.some(x=>x.title.includes(txt))){toast('沒有 '+noTxt(+txt)+' 這個歌號');return}}
     const ids=parseIds(txt),list=txt.match(/[?&]list=([\w-]+)/)?.[1];
     if(ids.length){ids.forEach(id=>enqueue({kind:'yt',id}));$('q').value='';if(!list)return}
     if(list){
@@ -1088,9 +1111,12 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   const secTxt=v=>{const x=Math.round(Math.abs(v)/1000);return x>=60?Math.floor(x/60)+' 分'+(x%60?' '+x%60+' 秒':''):x+' 秒'};
   /* 時鐘：問網站伺服器，也參考手機的時間（手機都有自動對時）。兩邊差很多時以兩支以上手機為準 */
   let srvClock=null;
-  function setClock(){const p=[...phones.values()].map(x=>x.off).filter(x=>x!=null).sort((a,b)=>a-b),mid=p.length?p[p.length>>1]:null;let v=srvClock;
-    if(v==null||mid!=null&&p.length>=2&&Math.abs(mid-v)>5000)v=p.length>=2||srvClock==null?mid:v;if(v==null||Math.abs(v)<2000)v=0;if(Math.abs(v)>20*60e3)return;
-    if(Math.abs(v-clockOff)<1000)return;clockOff=v;if(link)link.clockOff=v;if(!nyCur?.test)nyPlan()}
+  function setClock(){
+    const p=[...phones.values()].map(x=>x.off).filter(x=>x!=null).sort((a,b)=>a-b);let g=[];p.forEach((x,i)=>{const c=p.slice(i).filter(y=>y-x<=3000);if(c.length>g.length)g=c});   // 至少兩支手機講的一樣才算數
+    const ph=g.length>=2?g[g.length>>1]:null;let v=srvClock==null?ph:ph!=null&&Math.abs(ph-srvClock)>5000?ph:srvClock;if(v==null||Math.abs(v)<2000)v=0;
+    if(Math.abs(v)>20*60e3||Math.abs(v-clockOff)<1000)return;
+    if(nyCur?.at&&Math.abs(nyCur.at-clockOff-Date.now())<90e3)return;                                              // 倒數最後一分半鐘不再動它
+    clockOff=v;if(link)link.clockOff=v;if(!nyCur?.test)nyPlan()}
   async function readClock(){const v=await KtvSafe.serverClock();if(v!=null)srvClock=v;setClock();return v}
   function sendNye(){if(!nyCur)return;const m={cmd:'nye',...nyCur,at:nyCur.at&&nyCur.at-(nyCur.test?0:clockOff)};if(remote()){send(m);run({cmd:'nye',at:0})}else run(m)}
   $('nyOn').checked=ls.get('ktv.ny',true);$('nyOn').onchange=()=>{ls.set('ktv.ny',$('nyOn').checked);nyPlan()};
@@ -1142,7 +1168,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
   /* ---------- 手機點歌 ---------- */
-  let link=null,pushT=0,libT=0,phones=new Map(),done=new Map(),libV='',libIdx=new Map();
+  let doneAdd=[],link=null,pushT=0,libT=0,phones=new Map(),done=new Map(),libV='',libIdx=new Map();
   const h36=t=>{let a=0x811c9dc5,b=0x1b873593;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,0x01000193)>>>0;b=Math.imul(b+c,0x85ebca6b)>>>0;b^=b>>>13}return a.toString(36)+b.toString(36)};
   const secret=()=>{let k=ls.get('ktv.room',null);if(!k){k=ktvNewSecret();ls.set('ktv.room',k)}return k};
   const phoneUrl=()=>new URL('m.html',location.href).href.split('#')[0]+'#'+secret();
@@ -1160,7 +1186,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
     if(!m||typeof m!=='object'||!m.c)return;const cid=String(m.cid||'').slice(0,16),who=String(m.n||'').slice(0,12);if(cid){const p=phones.get(cid)||{};p.at=Date.now();p.who=who;if(m.mq!=null)p.mq=+m.mq;if(m.ts){p.off=m.ts-Date.now();setTimeout(setClock,0)}phones.set(cid,p);if(phones.size>60)phones.delete(phones.keys().next().value)}linkSt();
     if(m.i){if(done.has(m.i)){reply(cid,{ack:m.i,...done.get(m.i)});return}}
     let a={};try{a=phoneCmd(m,cid,who)||{}}catch(e){a={msg:'沒有成功'}}
-    if(m.i){done.set(m.i,a);if(done.size>500)done.delete(done.keys().next().value);reply(cid,{ack:m.i,...a})}}
+    if(m.i){if(m.c==='add'){doneAdd=[...doneAdd,m.i].slice(-60);ls.set('ktv.done',doneAdd)}done.set(m.i,a);if(done.size>500)done.delete(done.keys().next().value);reply(cid,{ack:m.i,...a})}}
   function phoneCmd(m,cid,who){
     const free=$('phoneCut').checked,no={msg:'點歌台把這個功能關掉了'};
     switch(m.c){
@@ -1203,10 +1229,11 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
     alive=true;emit=localEmit;canPlayHere=()=>!remote()&&unlocked;if(bc)bc.onmessage=onScreenMsg;scr.on=false;scr.st=null;
     load();waiting=false;relayPick=[];const p=ls.get('ktv.pos',null)||{},was=now;chan=p.chan&&was&&kOf(was)==='local'?p.chan:0;$('bChan').textContent=CHAN[chan];$('bChan').classList.toggle('on',chan>0);
     now=null;if(was&&p.tok)seq=p.tok;resume=was;save();now=null;
-    render();renderSingers();renderRanks();showMic();nyPlan();KtvSafe.awake();readClock();showScr();initDir();
+    render();renderSingers();renderRanks();showMic();nyPlan();KtvSafe.awake();readClock();showScr();const dirP=Promise.race([initDir(),KtvSafe.wait(3000)]);
+    doneAdd=arr('ktv.done',x=>typeof x==='string');doneAdd.forEach(i=>done.has(i)||done.set(i,{msg:'點好了'}));
     if(!SCREEN)navigator.storage?.persist?.().catch(()=>{});
-    const go=()=>{
-      if(!alive||now)return;const fresh=was&&p.at&&Date.now()-p.at<10*60e3;
+    const go=async()=>{
+      await dirP;if(!alive||now)return;const fresh=was&&p.at&&Date.now()-p.at<10*60e3;
       if(adopt&&was&&adopt.tok===seq&&adopt.kind!=='none'){now=was;resume=null;sentAt=Date.now();keyNow=0;playing=adopt.play;$('bPlay').textContent=playing?'暫停':'播放';save();render();showKey(kOf(was)==='local'?adopt.key||0:0);if(adopt.end)goNext();return}
       if(!was){micSync();if(p.at&&Date.now()-p.at<10*60e3)ensurePlaying();return}                 // 隔天打開不會自己唱起來
       if(fresh){                                                       // 剛剛才在唱（重新整理、當機、關錯視窗）：從斷掉的地方接著唱
@@ -1222,7 +1249,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   }
   function sleep(){alive=false;clearTimeout(waitT);clearTimeout(cutT);clearTimeout(errAt);clearTimeout(holdT);clearTimeout(pushT);pushT=0;scr.watch?.();scr.watch=null;scr.on=false;link?.end();link=null;emit=()=>{}}
   window.ktvDebug.con={get now(){return now},get queue(){return queue},get seq(){return seq},get waiting(){return waiting},scr,get link(){return link},get libOK(){return libOK},get alive(){return alive},get clockOff(){return clockOff},phones,setClock};
-  return{wake,sleep};
+  return{wake,sleep,ui};
 }
 
 /* ================= 點歌台只留一個 ================= */

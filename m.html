@@ -111,7 +111,7 @@ const saveBox=()=>{ls.set('jk.box',box);const o=$('out'),n=box.filter(x=>Date.no
 const reach=()=>link?.up&&Date.now()-lastRx<50000;
 function cmd(o,{quiet}={}){
   if(!link)return;const i=rid(),m={...o,i,cid,n:name};let k=0;const keep=o.c==='add';
-  if(keep){box.push({at:Date.now(),m,r:sec.slice(0,6)});if(box.length>20)box.shift();setTimeout(saveBox,3600);ls.set('jk.box',box)}
+  if(keep){box.push({at:Date.now(),m,r:sec.slice(0,6)});if(box.length>20)box.shift();setTimeout(saveBox,3600);ls.set('jk.box',box);if(!reach())toast('先幫你記著，連上就送出去')}
   const go=()=>{const p=pend.get(i);if(!p)return;if(k===5){pend.delete(i);if(keep){saveBox();toast('還沒連上，先幫你記著，連上就送')}else if(!quiet)toast('沒有送出去，再按一次試試');paint();return}if(k===3&&link.up)lastRx=0;                                     // 7 秒沒回應：先當作點歌台不在，把說明擺出來
     link.send(m);p.t=setTimeout(go,[1300,2200,3500,5000,5000][k++])};
   pend.set(i,{t:0,quiet});go()}
