@@ -377,6 +377,8 @@ function needTap(){const u=$('unlock');if(!u.hidden)return;u.hidden=false}
 function tapped(){const u=$('unlock');if(u.hidden)return;if(SCREEN&&!unlocked){screenUnlock();return}u.hidden=true;getAC();wantPlay=true;if(kind==='local')V.play().catch(()=>{});else if(ready)try{player.playVideo()}catch{}}
 addEventListener('pointerdown',tapped);addEventListener('keydown',tapped);
 const vplay=()=>V.play().catch(e=>{if(e.name==='NotAllowedError')needTap()});
+// 拔插 HDMI、喇叭、耳機：把聲音接回新的輸出
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(KA.a)KA.ctx();if(kind==='local'&&wantPlay&&V.paused)vplay()});
 addEventListener('pointerdown',()=>KA.a&&KA.ctx(),true);addEventListener('keydown',()=>KA.a&&KA.ctx(),true);
 let micBusy=null;
 function micSync(){return micBusy=(micBusy||Promise.resolve()).then(async()=>{
@@ -413,7 +415,7 @@ const pstate=()=>({tok,kind,id:cur.id,t:rawTime(),d:dur(),play:isPlaying,want:wa
 /* 看門狗：該播卻沒有往前走，就通知點歌台處理；電腦睡醒就自己接著播 */
 const wd={t:-1,at:Date.now(),tick:Date.now(),said:0};
 setInterval(()=>{
-  const n=Date.now(),t=rawTime(),was=wd.tick,nap=n-was>12000;wd.tick=n;
+  const n=Date.now(),t=rawTime(),was=wd.tick,nap=n-was>(document.hidden?90000:12000);wd.tick=n;
   if(nap){napAt=n;wd.at=n;if(kind!=='none'&&pauseAt>was-4000&&byUser<was-4000)wantPlay=true;if(wantPlay){if(KA.a)KA.ctx();if(kind==='local')vplay();else if(kind==='yt'&&ready)try{player.playVideo()}catch{}}emit('wake')}
   if(kind==='none'||!wantPlay||ending||ST.scoring||!unlocked||!$('unlock').hidden||t!==wd.t){wd.t=t;wd.at=n;wd.said=0;if(t)lastT=t;return}
   const s=(n-wd.at)/1000;if(s>=3&&s-wd.said>=2){wd.said=s;emit('stall',{tok,s,t,kind,rdy:ready})}
@@ -511,7 +513,7 @@ function makeConsole(){
   const arr=(k,ok=()=>true)=>{const v=ls.get(k,[]);return Array.isArray(v)?v.filter(x=>x!=null&&ok(x)):[]},song=x=>typeof x==='object'&&typeof x.id==='string',obj=k=>{const v=ls.get(k,{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{}};
   let queue=[],lib=[],hist=[],now=null,scores=[],keyMem={},singers=[],relayPick=[],nums={n:0,m:{}};
   let playing=false,seq=Date.now()%1e6,keyNow=0,waiting=false,waitT=0,cutT=0,sentAt=0;
-  const scr={on:false,at:0,st:null,watch:null};                         // 電視畫面：在不在、最後回報的樣子
+  const scr={on:false,at:0,miss:0,st:null,watch:null};                         // 電視畫面：在不在、最後回報的樣子
   const remote=()=>scr.on;
   function load(){queue=arr('ktv.queue',song).map(q=>({...q,uid:q.uid||uid(),title:String(q.title||q.id)}));lib=arr('ktv.lib',song);hist=arr('ktv.hist',song);now=ls.get('ktv.now',null);if(!now||!song(now))now=null;
     scores=arr('ktv.scores',x=>typeof x==='object'&&x.id&&+x.total>=0);keyMem=obj('ktv.keys');singers=arr('ktv.singers',x=>typeof x==='string');nums=obj('ktv.no');if(!nums.m)nums={n:0,m:{}}}
@@ -595,7 +597,7 @@ function makeConsole(){
   let odd=0;
   function heal(){
     if(!alive)return;
-    if(scr.on){send({cmd:'ping'});if(Date.now()-scr.at>(scr.watch?20000:4500)){screenGone();return}}
+    if(scr.on){if(++scr.miss>(scr.watch?20:4)){screenGone();return}send({cmd:'ping'})}                      // 數「問了沒回」的次數，不看時間：分頁被蓋住時瀏覽器會把計時器放慢到一分鐘一次
     const st=scr.on?scr.st:pstate();if(!st)return;
     if(now&&st.tok===seq&&!waiting){if(st.play&&st.t>4){failN=0;if(now.retry)now.retry=0}
       ls.set('ktv.pos',{tok:seq,uid:now.uid,t:st.t,d:st.d,at:Date.now(),want:st.want,key:keyNow,chan})}
@@ -836,7 +838,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   const titleCache=ls.get('ktv.titles',{})||{},badYt=ls.get('ktv.badyt',{})||{};
   /* 點歌當下就先問 YouTube 這支能不能放在別的網頁播，不要等輪到才發現 */
   async function checkYt(id){try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));
-    if(r.ok){delete badYt[id];const j=await r.json();if(j.title&&!titleCache[id]){titleCache[id]=j.title;ls.set('ktv.titles',titleCache)}return'ok'}return[400,401,403,404].includes(r.status)?'bad':'?'}catch{return'?'}}
+    if(r.ok){if(badYt[id]){delete badYt[id];ls.set('ktv.badyt',badYt)}const j=await r.json();if(j.title&&!titleCache[id]){titleCache[id]=j.title;ls.set('ktv.titles',titleCache)}return'ok'}return[400,401,403,404].includes(r.status)?'bad':'?'}catch{return'?'}}
   async function getTitle(id){
     if(titleCache[id])return titleCache[id];
     try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));
@@ -886,7 +888,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
     if(m.ev&&remote())handle(m);
   };
   function onScreen(m){
-    scr.at=Date.now();const was=scr.on;scr.st=m.st||null;helloDone?.();
+    scr.at=Date.now();scr.miss=0;const was=scr.on;scr.st=m.st||null;helloDone?.();
     if(!scr.watch)scr.watch=KtvSafe.whenFree('ktv-screen',()=>{scr.watch=null;const t=Date.now();setTimeout(()=>{if(scr.at<=t)screenGone()},1100)});     // 視窗關了；1.1 秒內回來的是重新整理
     const ready=!!m.st?.un;
     if(ready&&!was){scr.on=true;attach(m.st)}

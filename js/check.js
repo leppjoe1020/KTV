@@ -59,7 +59,7 @@ function ktvCheck(A){
     const safe=(k,f)=>Promise.resolve().then(()=>f(id)).catch(e=>{console.warn('現場檢查',k,e);if(id===run)set(k,'warn','這一項沒檢查完，再按一次試試。')});
     const all=Promise.all([safe('tv',tv),safe('phone',phone),safe('yt',yt),safe('lib',lib),safe('clock',clock),safe('awake',awake),(async()=>{await safe('mic',mic);await safe('sound',sound)})()]);
     await Promise.race([all,wait(28000)]);NAMES.forEach(([k])=>{if(R[k].st==='run')set(k,'warn','等太久沒有結果，先當作不穩。再檢查一次看看。')});
-    if(KA.mic?.temp)KA.closeMic();window.ktvDebug.check={ms:Math.round(performance.now()-t0),R:{...R}};$('chkAgain').disabled=false;busy=false}
+    if(KA.mic?.temp)KA.closeMic();else if(KA.mic&&!KA.scoring)KA.abortScore();window.ktvDebug.check={ms:Math.round(performance.now()-t0),R:{...R}};$('chkAgain').disabled=false;busy=false}
   $('chkAgain').onclick=go;
   $('chkList').onclick=e=>{const b=e.target.closest('button[data-do]');if(!b)return;const d=b.dataset.do;
     if(d==='heard'){set('sound','ok','有聲音。');return}
