@@ -236,7 +236,7 @@ dialog{background:var(--pan);color:var(--ink);border:1px solid var(--line);borde
 dialog::backdrop{background:#5a0f3088}
 dialog h2{margin:0 0 10px;font-size:22px}
 dialog label{display:block;margin:12px 0 6px;font-weight:500}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3b0f24;color:#fff;font-weight:700;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:90vw;text-align:center;z-index:9}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3b0f24;color:#fff;font-weight:700;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:90vw;text-align:center;z-index:30}
 #toast.on{opacity:1}
 #soloBtn{display:none;position:absolute;right:1.4cqw;bottom:2cqh;z-index:9;background:#fff;color:var(--deep);font-weight:700}
 body.solo #soloBtn{display:block}body.solo .ov.bot{bottom:9cqh}body.scr #toast{display:none}
@@ -525,7 +525,7 @@ if(SCREEN){
 
 /* ================= 點歌台模式 ================= */
 function makeConsole(){
-  let alive=false,resume=null,failN=0,libOK=true,skipAt=0,lastAdd=new Map(),parkNote='',clockOff=0,linkDownAt=0;
+  let alive=false,resume=null,failN=0,libOK=true,skipAt=0,lastAdd=new Map(),clockOff=0,linkDownAt=0;
   const arr=(k,ok=()=>true)=>{const v=ls.get(k,[]);return Array.isArray(v)?v.filter(x=>x!=null&&ok(x)):[]},song=x=>typeof x==='object'&&typeof x.id==='string',obj=k=>{const v=ls.get(k,{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{}};
   let queue=[],lib=[],hist=[],now=null,scores=[],keyMem={},singers=[],relayPick=[],nums={n:0,m:{}};
   let playing=false,seq=Date.now()%1e6,keyNow=0,waiting=false,waitT=0,cutT=0,sentAt=0;
@@ -865,7 +865,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   }
 
   /* ---------- 播放控制 ---------- */
-  let opening=false,holdT=0,yt0=0;
+  let opening=false,holdT=0;
   async function play(song,{start=song.start||0,again=false,key:k0=0,paused=false}={}){
     const k=kOf(song),tk=++seq;clearTimeout(waitT);clearTimeout(cutT);clearTimeout(errAt);clearTimeout(holdT);waiting=false;resume=null;resumeTxt=null;started=true;
     song={...song};delete song.start;now=song;sentAt=Date.now();opening=true;
@@ -1255,7 +1255,12 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
 /* ================= 點歌台只留一個 ================= */
 if(!SCREEN)(async()=>{
   const onlost=()=>{con?.sleep();run({cmd:'stop'});if(bc)bc.onmessage=null;$('takeover').hidden=false;$('toHead').textContent='點歌台換到別的視窗了';$('toMsg').textContent='這一頁已經停下來，可以關掉。想改回這一頁，按下面的按鈕。'};
-  const start=()=>{$('takeover').hidden=true;con=con||makeConsole();con.wake()},grab=async()=>{await KtvSafe.own('ktv-console',{steal:true,onlost});start()};
+  const boot=()=>{$('takeover').hidden=true;con=con||makeConsole();con.wake()};
+  // 換版那天：舊版的分頁還開著的話，兩邊都會收手機點歌，一首變兩首。舊版不認得新的鎖，只能請人關掉
+  const start=async()=>{if(!await KtvSafe.held('ktv-host')){boot();return}
+    $('toHead').textContent='舊版的點歌台還開著';$('toMsg').textContent='請把其他的點歌台分頁關掉，再按下面的按鈕。不關的話，手機點一首會變成兩首。';$('toBtn').textContent='已經關掉了';$('takeover').hidden=false;
+    $('toBtn').onclick=async()=>{if(await KtvSafe.held('ktv-host')){toast('還有一個沒關');return}$('toBtn').onclick=grab;$('toBtn').textContent='改用這一頁';boot()}};
+  const grab=async()=>{await KtvSafe.own('ktv-console',{steal:true,onlost});start()};
   $('toBtn').onclick=grab;
   for(let i=0;i<4;i++){if(await KtvSafe.own('ktv-console',{onlost})){start();return}await KtvSafe.wait(200)}
   // 有別人拿著：是電視暫代就直接接回來；是另一個點歌台就問一聲，不要兩個一起放歌

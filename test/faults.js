@@ -98,5 +98,5 @@ if(require.main===module)(async()=>{
       await setup(o);r=await Promise.race([s.f(),w(110000).then(()=>[false,'測試逾時'])])}catch(e){r=[false,'測試中斷：'+String(e.message||e).split('\n')[0].slice(0,120)]}
     for(const c of phones)await c.close().catch(()=>{});await A.close().catch(()=>{});for(const x of[...B,...R])if(!x.s.listening)await x.start();
     out.push({n:s.n,name:s.name,ok:!!r[0],d:r[1],errs:[...new Set(errs)].slice(0,3)});console.log(r[0]?'  ok ':'FAIL ',s.n,s.name,'｜',r[1],errs.length?'｜錯誤：'+errs[0]:'',((Date.now()-t)/1000).toFixed(0)+'s');
-    if(!ONLY)fs.writeFileSync(`/home/claude/work13/lab/faults-${VER}.json`,JSON.stringify(out,null,1))}
+    fs.writeFileSync(`/home/claude/work13/lab/faults-${VER}${ONLY?'-part':''}.json`,JSON.stringify(out,null,1))}
   console.log(`${VER}：通過 ${out.filter(x=>x.ok).length}／${out.length}`);await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e);process.exit(2)});
