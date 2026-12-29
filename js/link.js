@@ -1,12 +1,12 @@
 /* 手機點歌連線。
    手機和點歌台都各自往外連到「公用訊息轉運站」，所以同不同 Wi-Fi 都一樣。兩種線路同時開：
    - MQTT over WebSocket 三家（埠號 8084／8884／8081，家用網路通常沒問題）
-   - Nostr 公用轉運站五家（全部走 443，和一般網頁同一個埠，公司、社區、旅館網路多半會放行）。用「短暫事件」，協定規定轉運站不留存。
+   - Nostr 公用轉運站六家（全部走 443，和一般網頁同一個埠，公司、社區、旅館網路多半會放行）。用「短暫事件」，協定規定轉運站不留存。
    內容先用 AES-GCM 加密再送，鑰匙只寫在 QR 網址的 # 後面（瀏覽器不會把 # 後面送給任何伺服器）。
    任何一條活著就能用；重複收到的訊息用編號去掉。 */
 (function(root,make){const m=make();if(typeof module==='object'&&module.exports)module.exports=m;else Object.assign(root,m)})(typeof self!=='undefined'?self:globalThis,function(){
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt',
-  'wss://relay.primal.net','wss://relay.snort.social','wss://nostr-pub.wellorder.net','wss://relay.nostr.net','wss://relay.ditto.pub'];
+  'wss://relay.primal.net','wss://relay.snort.social','wss://nostr-01.yakihonne.com','wss://nostr.data.haus','wss://relay.mostro.network','wss://bucket.coracle.social'];
 const isMq=u=>/\/mqtt$/.test(u);
 const S=()=>typeof KtvSchnorr!=='undefined'?KtvSchnorr.schnorr:typeof require==='function'?require('./vendor/schnorr.js').schnorr:null;
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -88,15 +88,22 @@ class KtvLink{
     const h=async t=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode('joe-ktv|'+t+'|'+this.secret)));
     this.k=await crypto.subtle.importKey('raw',(await h('key')).slice(0,16),'AES-GCM',false,['encrypt','decrypt']);
     this.room='jkv1/'+hex((await h('room')).slice(0,12));const me=this.role==='host'?'h':'g';this.to=this.room+'/'+(me==='h'?'g':'h');
-    this.me=this.room+'/'+me;this.conns=this.brokers.filter(u=>isMq(u)||S()).map(u=>new(isMq(u)?Mqtt:Nostr)(u,this.me,(d,c)=>this.rx(d,c),()=>this.onstate?.(this.up)));
+    this.me=this.room+'/'+me;this.conns=this.brokers.filter(u=>isMq(u)||S()).map(u=>new(isMq(u)?Mqtt:Nostr)(u,this.me,(d,c)=>this.rx(d,c),null));this.conns.forEach(c=>{c.onstate=()=>this.change(c)});
     let lt=Date.now();this._t=setInterval(()=>{const n=Date.now();if(n-lt>15000)this._k();lt=n},4000);
     this._k=()=>{if(typeof document==='undefined'||!document.hidden)this.conns.forEach(c=>c.kick())};
     if(typeof addEventListener!=='undefined'){addEventListener('online',this._k);document?.addEventListener('visibilitychange',this._k);addEventListener('pageshow',this._k)}
     return this;
   }
-  get up(){return this.conns.filter(c=>c.up).length}
-  get upMq(){return this.conns.filter(c=>c.up&&c instanceof Mqtt).length}
-  get up443(){return this.conns.filter(c=>c.up&&c instanceof Nostr).length}
+  /* 點歌台這邊「通」的意思是：自己寄一封、真的收回來過。連得上但不肯轉送的公用站不算 */
+  live(c){return c.up&&(this.role!=='host'||c.good)}
+  get up(){return this.conns.filter(c=>this.live(c)).length}
+  get upMq(){return this.conns.filter(c=>this.live(c)&&c instanceof Mqtt).length}
+  /* 現在通的 MQTT 是哪幾家：手機報給點歌台聽，沒有共同的那一家時才改走 443 送狀態 */
+  get mqNames(){return this.conns.filter(c=>this.live(c)&&c instanceof Mqtt).map(c=>c.name)}
+  get up443(){return this.conns.filter(c=>this.live(c)&&c instanceof Nostr).length}
+  change(c){if(!c.up)c.good=false;else if(this.role==='host'&&!c.good)this.prove(c);this.onstate?.(this.up)}
+  async prove(c,n=0){const id=hex(rnd(6)),ws=c.ws,t=setTimeout(()=>{this.loop.delete(id);if(c.ws===ws&&c.up&&!c.good&&!this.ended)this.pt=setTimeout(()=>this.prove(c,n+1),Math.min(60000,4000*2**n))},6000);
+    this.loop.set(id,()=>{clearTimeout(t);this.loop.delete(id);if(c.ws===ws&&!c.good){c.good=true;this.onstate?.(this.up)}});await this.send({loop:id},{to:this.me,only:c})}
   /* Nostr 事件：每次開頁面隨機產生一把簽章鑰匙，和房間、暱稱都無關。同一個事件送給每一家，只簽一次 */
   async event(topic,data){const s=S();this.sk=this.sk||s.keygen();const e={kind:kindOf(topic),tags:[['x',topic]],created_at:Math.floor((Date.now()+this.clockOff)/1000),content:b64(data),pubkey:hex(this.sk.publicKey)};
     const id=new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(JSON.stringify([0,e.pubkey,e.created_at,e.kind,e.tags,e.content]))));return JSON.stringify(['EVENT',{...e,id:hex(id),sig:hex(await s.signAsync(id,this.sk.secretKey))}])}
@@ -126,7 +133,7 @@ class KtvLink{
   async test(ms=7000){return Promise.all(this.conns.map(async c=>{const r={name:c.name,p443:c instanceof Nostr,ok:false,ms:0},t=Date.now();while(!c.up&&Date.now()-t<ms*.6)await new Promise(f=>setTimeout(f,100));
     if(!c.up){r.why=c.why||'連不上';return r}const id=hex(rnd(6)),t1=performance.now();
     return new Promise(f=>{const x=setTimeout(()=>{this.loop.delete(id);r.why=c.why||'送出去沒有回來';f(r)},Math.max(1500,ms-(Date.now()-t)));this.loop.set(id,()=>{clearTimeout(x);this.loop.delete(id);r.ok=true;r.ms=Math.round(performance.now()-t1);f(r)});this.send({loop:id},{to:this.me,only:c})})}))}
-  end(){clearInterval(this._t);this.conns.forEach(c=>c.end());if(typeof removeEventListener!=='undefined'){removeEventListener('online',this._k);removeEventListener('pageshow',this._k);document?.removeEventListener('visibilitychange',this._k)}}
+  end(){this.ended=true;clearInterval(this._t);this.conns.forEach(c=>c.end());if(typeof removeEventListener!=='undefined'){removeEventListener('online',this._k);removeEventListener('pageshow',this._k);document?.removeEventListener('visibilitychange',this._k)}}
 }
 return{KtvLink,KtvMqtt:Mqtt,KtvNostr:Nostr,ktvNewSecret:newSecret,KTV_BROKERS:BROKERS};
 });

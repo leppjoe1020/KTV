@@ -1,7 +1,7 @@
 // 四小時、60 首、8 支手機。瀏覽器時鐘用 Playwright 快轉（4 小時壓成幾分鐘），YouTube 是替身，連線走自架替身
 const {chromium}=require('/opt/npm-tools/node_modules/playwright'),serve=require('./serve.js'),mk=require('./broker.js'),mr=require('./relay.js'),fs=require('fs');
-const w=t=>new Promise(r=>setTimeout(r,t)),PORT=8300,BASE=`http://127.0.0.1:${PORT}/repo/`,HOURS=+(process.argv[2]||4),STEP=3000;
-const YT=fs.readFileSync(__dirname+'/faults.js','utf8').match(/const YT=`([\s\S]*?)`;\n/)[1];
+const w=t=>new Promise(r=>setTimeout(r,t)),PORT=8300,BASE=`http://127.0.0.1:${PORT}/repo/`,HOURS=+(process.argv[2]||4),STEP=5000;
+const YT=fs.readFileSync(__dirname+'/faults.js','utf8').match(/const YT=`([\s\S]*?)`;\n/)[1].replace('this.t+=.1','this.t+=.5').replace('},100)}set(s)','},500)}set(s)');if(!YT.includes('},500)}set'))throw 1;
 let seed=7;const rnd=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff,vid=n=>('SOAK'+String(n).padStart(7,'0'));
 (async()=>{await serve('/home/claude/work13/',PORT);const B=await mk([9501,9502]),R=await mr([9601]);const brokers=['ws://127.0.0.1:9501/mqtt','ws://127.0.0.1:9502/mqtt','ws://127.0.0.1:9601'];
 const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--js-flags=--expose-gc']});

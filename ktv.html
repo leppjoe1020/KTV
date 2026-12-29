@@ -239,9 +239,9 @@ dialog label{display:block;margin:12px 0 6px;font-weight:500}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3b0f24;color:#fff;font-weight:700;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:90vw;text-align:center;z-index:9}
 #toast.on{opacity:1}
 #soloBtn{display:none;position:absolute;right:1.4cqw;bottom:2cqh;z-index:9;background:#fff;color:var(--deep);font-weight:700}
-body.solo #soloBtn{display:block}
+body.solo #soloBtn{display:block}body.solo .ov.bot{bottom:9cqh}body.scr #toast{display:none}
 .cover{position:fixed;inset:0;z-index:20;display:grid;place-content:center;text-align:center;background:linear-gradient(120deg,#c81e63,#f2604f);color:#fff;padding:24px;border-radius:0}
-.cover h2{font-size:clamp(24px,4vw,40px);margin:0 0 10px}.cover p{margin:0 auto 18px;max-width:34em}
+.cover h2{font-size:clamp(24px,4vw,40px);margin:0 0 10px}.cover p{margin:0 auto 18px;max-width:34em;text-wrap:balance}
 #dirAsk{inset:auto 0 0 0;padding:18px 24px;min-height:120px;z-index:12;box-shadow:0 -10px 40px #5a0f3066}
 #dirAsk:hover{background:linear-gradient(120deg,#b41d55,#e2326f)}
 #dirAsk b{display:block;font-size:clamp(24px,3.4vw,38px);font-weight:900}#dirAsk i{font-style:normal;font-weight:700}
@@ -1174,7 +1174,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   const phoneUrl=()=>new URL('m.html',location.href).href.split('#')[0]+'#'+secret();
   function lib4phone(){libIdx=new Map();const L=[];songs.forEach(x=>{const id=h36(x.id);libIdx.set(id,x);L.push([x.title,x.artist||'',0,id,noOf(x.id)])});lib.forEach(x=>{if(kOf(x)==='local')return;libIdx.set(x.id,x);L.push([x.title,x.artist||'',1,x.id,noOf(x.id)])});libV=h36(L.map(x=>x[3]).join())+L.length;return L}
   function stateMsg(){const loc=now&&kOf(now)==='local';return{t:'st',k:seq,no:KtvSafe.net.up?0:1,now:now?{n:label(now),by:now.by||'',loc:!!loc,key:keyNow,play:playing,score:waiting}:null,ch:CHAN[chan],vol,q:queue.slice(0,60).map(q=>({u:q.uid,n:label(q),by:q.by||''})),qn:queue.length,rk:ranks(10).map(s=>({id:s.id,w:s.who,t:s.title,s:s.total})),last:(()=>{const s=scores[scores.length-1];return s&&Date.now()-s.at<20*60e3?{id:s.id,w:s.who,t:s.title,s:s.total}:null})(),cut:$('phoneCut').checked,yt:!!key(),lv:libV,scr:remote()}}
-  function pushState(){if(!link||pushT)return;pushT=setTimeout(()=>{pushT=0;if(!link)return;const ps=[...phones.values()].filter(x=>Date.now()-x.at<30*60e3);link.wide=!ps.length||ps.some(x=>x.mq===0);link.send(stateMsg(),{slot:'st'})},220)}
+  function pushState(){if(!link||pushT)return;pushT=setTimeout(()=>{pushT=0;if(!link)return;const ps=[...phones.values()].filter(x=>Date.now()-x.at<30*60e3);const mine=link.mqNames;link.wide=!ps.length||ps.some(x=>x.mq&&!x.mq.some(n=>mine.includes(n)));link.send(stateMsg(),{slot:'st'})},220)}
   function linkSt(){const p=[...phones.values()].filter(x=>Date.now()-x.at<90000).length,u=link?.up||0;$('linkSt').innerHTML=!link?'':u?`<span class="ok">連線正常</span>（${u} 條線路${link.up443?'，含 '+link.up443+' 條走一般網頁的埠':''}）${p?`，目前 ${p} 支手機在線上`:''}`:'<span class="bad">手機點歌暫時連不上。</span>歌照唱；先用歌號點歌：看歌庫清單上的號碼，在鍵盤直接打號碼按 Enter。';$('openPhone').textContent=link&&!u?'手機點歌（連線中）':'手機點歌 QR'}
   async function startLink(){
     if(link)return;if(!self.isSecureContext||!crypto.subtle){toast('手機點歌要從 https 網址打開這個頁面');return}
@@ -1183,7 +1183,7 @@ tw|舞女|陳小雲`.split('\n').map(l=>{const[c,t,a]=l.split('|');return{c,t,a}
   function linkChange(){if(!link)return;if(link.up)linkDownAt=0;else if(!linkDownAt)linkDownAt=Date.now();linkSt();pushState();syncParty()}
   const reply=(cid,o)=>link?.send({to:cid,...o});
   function onPhone(m){
-    if(!m||typeof m!=='object'||!m.c)return;const cid=String(m.cid||'').slice(0,16),who=String(m.n||'').slice(0,12);if(cid){const p=phones.get(cid)||{};p.at=Date.now();p.who=who;if(m.mq!=null)p.mq=+m.mq;if(m.ts){p.off=m.ts-Date.now();setTimeout(setClock,0)}phones.set(cid,p);if(phones.size>60)phones.delete(phones.keys().next().value)}linkSt();
+    if(!m||typeof m!=='object'||!m.c)return;const cid=String(m.cid||'').slice(0,16),who=String(m.n||'').slice(0,12);if(cid){const p=phones.get(cid)||{};p.at=Date.now();p.who=who;if(Array.isArray(m.mq))p.mq=m.mq.slice(0,6).map(String);if(m.ts){p.off=m.ts-Date.now();setTimeout(setClock,0)}phones.set(cid,p);if(phones.size>60)phones.delete(phones.keys().next().value)}linkSt();
     if(m.i){if(done.has(m.i)){reply(cid,{ack:m.i,...done.get(m.i)});return}}
     let a={};try{a=phoneCmd(m,cid,who)||{}}catch(e){a={msg:'沒有成功'}}
     if(m.i){if(m.c==='add'){doneAdd=[...doneAdd,m.i].slice(-60);ls.set('ktv.done',doneAdd)}done.set(m.i,a);if(done.size>500)done.delete(done.keys().next().value);reply(cid,{ack:m.i,...a})}}

@@ -21,6 +21,8 @@ R[0].st.ev=0;b443.length=0;for(let i=0;i<60;i++)await h.send({t:'st',i},{slot:'s
 await Promise.all(B.map(b=>b.start()));await w(9000);T('MQTT 回來會自動接上',h.upMq===2);
 // 限流的轉運站
 const lh=await new KtvLink({secret,role:'host',brokers:['ws://127.0.0.1:9204'],onmsg(){}}).start();await w(300);for(let i=0;i<16;i++)await lh.send({n:i});await w(5500);T('被限流會退下、不狂打',RL[0].st.limited<=4,'被拒 '+RL[0].st.limited+' 次，原因 '+lh.conns[0].why);
+// 說「收到了」卻不轉送的公用站：不能算通
+const RD=await mr([9205],{drop:true}),dh=await new KtvLink({secret,role:'host',brokers:['ws://127.0.0.1:9205'],onmsg(){}}).start();await w(900);const dr=await dh.test(2500);T('收了不轉送的不算通',dh.conns[0].up&&dh.up===0&&!dr[0].ok,dr[0].why);dh.end();
 // 時鐘差兩分鐘
 h.clockOff=0;const D=Date.now;const g2=await new KtvLink({secret,role:'guest',brokers:ns,onmsg(){}}).start();await w(300);g2.clockOff=-120000;got.length=0;await g2.send({c:'late'});await w(300);T('時鐘慢兩分鐘的訊息照收',got.some(m=>m.c==='late'));
 console.log(`通過 ${ok}，失敗 ${bad}`);process.exit(bad?1:0)})().catch(e=>{console.log('CRASH',e);process.exit(2)});
