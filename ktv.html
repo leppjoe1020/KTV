@@ -309,7 +309,9 @@ const keyTxt=k=>k===0?'原 Key':(k>0?'升 ':'降 ')+Math.abs(k);
 
 /* ================= 播放層（點歌台、電視畫面共用） ================= */
 const V=$('lv');
-let cur={tok:0,id:''},wantPlay=false,endTok=-1,unlocked=!SCREEN,napAt=0;
+let cur={tok:0,id:''},wantPlay=false,endTok=-1,unlocked=!SCREEN,napAt=0,pauseAt=0,byUser=0;
+/* 停下來了：是人按的，還是電腦要睡了？睡著前後的暫停不算，醒來要自己接著播 */
+function paused(){pauseAt=Date.now();if(pauseAt-napAt>8000&&pauseAt-wd.tick<5000)wantPlay=false}
 let player=null,ready=false,pending=null,vol=ls.get('ktv.vol',80),ovTimer,kind='yt',vurl=null,chan=0;
 let emit=()=>{};
 const ERR={2:'影片網址有誤',5:'播放器錯誤',100:'影片已不存在或設為私人',101:'這支影片禁止在其他網站播放',150:'這支影片禁止在其他網站播放',local:'這個檔案格式瀏覽器播不了'};
@@ -334,14 +336,14 @@ window.onYouTubeIframeAPIReady=()=>{if(player)return;
     playerVars:{autoplay:1,rel:0,playsinline:1,iv_load_policy:3,fs:0},
     events:{
       onReady(){if(ready)return;ready=true;applyVol();if(pending){const p=pending;pending=null;if(kind==='yt')ytLoad(...p)}},
-      onStateChange(e){if(kind!=='yt')return;if(e.data===1){wantPlay=true;setPlaying(true)}else if(e.data===2||e.data===3)setPlaying(false);if(e.data===2&&Date.now()-napAt>8000)wantPlay=false;emit('state',{s:e.data});if(e.data===0)songEnd()},
+      onStateChange(e){if(kind!=='yt')return;if(e.data===1){wantPlay=true;setPlaying(true)}else if(e.data===2||e.data===3)setPlaying(false);if(e.data===2)paused();emit('state',{s:e.data});if(e.data===0)songEnd()},
       onError(e){if(kind==='yt'){wantPlay=false;emit('error',{c:e.data,tok})}}
     }});
 };
 V.addEventListener('ended',()=>kind==='local'&&songEnd());
 V.addEventListener('error',()=>kind==='local'&&V.getAttribute('src')&&(wantPlay=false,emit('error',{c:'local',tok,t:lastT})));
 V.addEventListener('play',()=>{if(kind==='local'){wantPlay=true;setPlaying(true);emit('state',{s:1})}});
-V.addEventListener('pause',()=>{if(kind==='local'&&!V.ended){setPlaying(false);if(Date.now()-napAt>8000)wantPlay=false;emit('state',{s:2})}});
+V.addEventListener('pause',()=>{if(kind==='local'&&!V.ended){setPlaying(false);paused();emit('state',{s:2})}});
 
 /* 音效、聲道、升降 Key、麥克風（細節在 js/audio.js） */
 const KA=new KtvAudio(V),getAC=()=>KA.ctx();
@@ -411,8 +413,8 @@ const pstate=()=>({tok,kind,id:cur.id,t:rawTime(),d:dur(),play:isPlaying,want:wa
 /* 看門狗：該播卻沒有往前走，就通知點歌台處理；電腦睡醒就自己接著播 */
 const wd={t:-1,at:Date.now(),tick:Date.now(),said:0};
 setInterval(()=>{
-  const n=Date.now(),t=rawTime(),nap=n-wd.tick>12000;wd.tick=n;
-  if(nap){napAt=n;wd.at=n;if(wantPlay){if(KA.a)KA.ctx();if(kind==='local')vplay();else if(kind==='yt'&&ready)try{player.playVideo()}catch{}}emit('wake')}
+  const n=Date.now(),t=rawTime(),was=wd.tick,nap=n-was>12000;wd.tick=n;
+  if(nap){napAt=n;wd.at=n;if(kind!=='none'&&pauseAt>was-4000&&byUser<was-4000)wantPlay=true;if(wantPlay){if(KA.a)KA.ctx();if(kind==='local')vplay();else if(kind==='yt'&&ready)try{player.playVideo()}catch{}}emit('wake')}
   if(kind==='none'||!wantPlay||ending||ST.scoring||!unlocked||!$('unlock').hidden||t!==wd.t){wd.t=t;wd.at=n;wd.said=0;if(t)lastT=t;return}
   const s=(n-wd.at)/1000;if(s>=3&&s-wd.said>=2){wd.said=s;emit('stall',{tok,s,t,kind,rdy:ready})}
 },1000);
@@ -435,11 +437,11 @@ function run(m){
       }
       break;
     case 'toggle':
-      wantPlay=kind==='local'?V.paused:!(ready&&player.getPlayerState()===1);
+      byUser=Date.now();wantPlay=kind==='local'?V.paused:!(ready&&player.getPlayerState()===1);
       if(kind==='local')V.paused?vplay():V.pause();
       else if(ready)wantPlay?player.playVideo():player.pauseVideo();
       break;
-    case 'pause':wantPlay=false;kind==='local'?V.pause():ready&&player.pauseVideo();break;
+    case 'pause':byUser=Date.now();wantPlay=false;kind==='local'?V.pause():ready&&player.pauseVideo();break;
     case 'restart':
       KA.abortScore();relayBegin();wantPlay=true;
       if(kind==='local'){V.currentTime=0;V.play().catch(()=>{});if(!V.paused)scoreStart()}
@@ -563,7 +565,7 @@ function makeConsole(){
     stalling=true;const ok=await KtvSafe.probe();stalling=false;if(tk!==seq)return;
     if(!ok){KtvSafe.setNet(false);park(m.t);return}
     // 外面有網路：可能是廣告或慢一點，多等一下；一直沒動才重載一次，再不行就換下一首
-    if(!m.rdy)loadYT();const lim=m.t<1?24:11;
+    if(!m.rdy)loadYT();const lim=m.t<1?24:11;if(m.s>=7&&!now.slow){now.slow=1;note('這首讀很久，可能在跑廣告。不想等就按「切歌」',12000)}
     if(m.s>=lim){if(!now.retry)play({...now,retry:1},{start:m.t,again:true});else{failN++;note(`「${now.title}」一直讀不到，換下一首`);goNext()}}
   }
   /* 網路斷了：YouTube 這首先放回隊伍最前面，改唱歌庫的 */

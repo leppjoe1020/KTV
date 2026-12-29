@@ -11,4 +11,4 @@ for(const p of ports){const s=http.createServer(),w=new WebSocketServer({server:
     if(Math.abs(e.created_at-now/1000)>900){st.bad++;say(['OK',e.id,false,'invalid: created_at']);return}
     st.ev++;st.bytes+=d.length;st.types[e.kind]=(st.types[e.kind]||0)+1;if(st.samples.length<400)st.samples.push(String(d));say(['OK',e.id,true,'']);
     for(const[k,v]of subs)for(const[id,f]of v)if(matchFilters(f,e)&&k.readyState===1)k.send(JSON.stringify(['EVENT',id,e]))}})});
- await new Promise(r=>s.listen(p,'127.0.0.1',r));out.push({p,st,stop(){w.clients.forEach(c=>c.terminate());s.close()},start(){return new Promise(r=>s.listen(p,'127.0.0.1',r))}})}return out};
+ await new Promise(r=>s.listen(p,'127.0.0.1',r));out.push({p,s,st,stop(){w.clients.forEach(c=>c.terminate());s.close()},start(){return new Promise(r=>s.listen(p,'127.0.0.1',r))}})}return out};
