@@ -61,14 +61,21 @@ ol li em{font-style:normal;font-weight:900;font-size:26px;color:var(--deep)}
 #ask h1{font-size:38px;line-height:1.1;margin:0;font-weight:900}
 #ask p{margin:0;font-size:17px}
 #ask input{color:var(--ink);font-size:20px}
-#bar{background:#fff3c9;color:#5a3a00;font-weight:700;font-size:15px;padding:10px 16px;text-align:center}
+#bar{background:#fff3c9;color:#5a3a00;font-weight:700;font-size:15px;line-height:1.5;padding:10px 16px;text-align:center;text-wrap:balance}
+#out{background:#e6f6f4;color:#0a4f4a;font-weight:700;font-size:15px;padding:10px 16px;text-align:center}
+.no{display:inline-block;background:#ffe9b8;color:#5a3200;border-radius:7px;padding:0 7px;margin-inline-end:6px;font-variant-numeric:tabular-nums;font-weight:900}
+.offl .no{font-size:22px;padding:2px 10px}
+#num{position:fixed;inset:0;z-index:8;background:linear-gradient(130deg,#c81e63,#f2604f 60%,#ffb52e);color:#fff;display:grid;place-content:center;text-align:center;padding:24px;gap:10px}
+#num b{font-size:min(38vw,190px);line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+#num p{text-wrap:balance;margin:0;font-size:19px;font-weight:700;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <header><div class="r"><h1>Joe是要歡唱</h1><button id="me">我是誰</button></div>
   <p id="now">連線中…</p><span id="st"></span></header>
-<div id="bar" hidden></div>
+<div id="bar" role="status" hidden></div>
+<div id="out" role="status" hidden></div>
 <main>
   <section id="p-add">
     <input type="search" id="q" placeholder="找歌名、歌手，或貼 YouTube 網址" autocomplete="off" enterkeyhint="search">
@@ -85,8 +92,10 @@ ol li em{font-style:normal;font-weight:900;font-size:26px;color:var(--deep)}
 </main>
 <nav id="nav"><button data-p="add" aria-selected="true">點歌</button><button data-p="q" aria-selected="false">已點</button><button data-p="ctl" aria-selected="false">遙控</button><button data-p="rk" aria-selected="false">排行</button></nav>
 <form id="ask" hidden><h1>Joe是要歡唱</h1><p>你叫什麼名字？排行榜會用到。</p><input id="nm" maxlength="12" placeholder="例如：小美" autocomplete="nickname"><button class="pri" type="submit">開始點歌</button></form>
+<div id="num" hidden><p id="numT"></p><b id="numN"></b><p>到電腦鍵盤打這個號碼，按 Enter 就點好了</p><button class="pri" id="numX">知道了</button></div>
 <div id="toast" role="status"></div>
-<script src="js/link.js?v=1"></script>
+<script src="js/vendor/schnorr.js?v=1"></script>
+<script src="js/link.js?v=2"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -94,24 +103,41 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 const rid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 let tt;const toast=m=>{if(!m)return;const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)};
 const sec=location.hash.slice(1)||ls.get('jk.room','');let cid=ls.get('jk.cid','');if(!cid){cid=rid();ls.set('jk.cid',cid)}
-let name=ls.get('jk.name',''),S=null,L=[],hot=[],lv='',yr=null,cat='all',link=null,lastRx=0,pend=new Map(),libAsk=0;
-/* ---- 送指令：沒收到回覆就自動重送，點歌台會認編號，不會重複點 ---- */
+let name=ls.get('jk.name',''),S=null,mem=ls.get('jk.lib',null)||{},same=mem.r===sec.slice(0,6),L=same&&Array.isArray(mem.L)?mem.L:[],hot=same&&Array.isArray(mem.hot)?mem.hot:[],lv=same?mem.v||'':'',moved=false,badAt=0,yr=null,cat='all',link=null,lastRx=0,pend=new Map(),libAsk=0;
+/* ---- 送指令：沒收到回覆就自動重送，點歌台會認編號，不會重複點 ----
+   點歌特別保險：連不上就先記在手機裡（最多 15 分鐘），連上自動補送，畫面關掉再開也還在 */
+let box=(ls.get('jk.box',[])||[]).filter(x=>x&&x.m&&x.r===sec.slice(0,6)&&Date.now()-x.at<15*60e3);
+const saveBox=()=>{ls.set('jk.box',box);const o=$('out'),n=box.filter(x=>Date.now()-x.at>3500).length;o.hidden=!n;o.textContent=n?`已經幫你記下 ${n} 首，連上點歌台就會自動送出`:''};
+const reach=()=>link?.up&&Date.now()-lastRx<50000;
 function cmd(o,{quiet}={}){
-  if(!link)return;const i=rid(),m={...o,i,cid,n:name};let k=0;
-  const go=()=>{const p=pend.get(i);if(!p)return;if(k===5){pend.delete(i);if(!quiet)toast('沒有送出去，再按一次試試');paint();return}link.send(m);p.t=setTimeout(go,[1300,2200,3500,5000,5000][k++])};
+  if(!link)return;const i=rid(),m={...o,i,cid,n:name};let k=0;const keep=o.c==='add';
+  if(keep){box.push({at:Date.now(),m,r:sec.slice(0,6)});if(box.length>20)box.shift();setTimeout(saveBox,3600);ls.set('jk.box',box);if(!reach())toast('先幫你記著，連上就送出去')}
+  const go=()=>{const p=pend.get(i);if(!p)return;if(k===5){pend.delete(i);if(keep){saveBox();toast('還沒連上，先幫你記著，連上就送')}else if(!quiet)toast('沒有送出去，再按一次試試');paint();return}if(k===3&&link.up)lastRx=0;                                     // 7 秒沒回應：先當作點歌台不在，把說明擺出來
+    link.send(m);p.t=setTimeout(go,[1300,2200,3500,5000,5000][k++])};
   pend.set(i,{t:0,quiet});go()}
+/* 連線恢復後補送記著的歌（編號不變，點歌台收過的會自動略過） */
+let boxAt=0;
+function flushBox(){if(!box.length||!reach()||Date.now()-boxAt<4000)return;boxAt=Date.now();box=box.filter(x=>Date.now()-x.at<15*60e3);box.forEach((x,j)=>{if(!pend.has(x.m.i))setTimeout(()=>link?.send(x.m),j*250)});saveBox()}
 function onmsg(m){
-  lastRx=Date.now();if(m.to&&m.to!==cid)return;
-  if(m.ack){const p=pend.get(m.ack);if(p){clearTimeout(p.t);pend.delete(m.ack);if(m.msg)toast(m.msg)}return}
+  if(m.t==='moved'){moved=true;paint();return}
+  const first=Date.now()-lastRx>20000;lastRx=Date.now();moved=false;if(m.to&&m.to!==cid)return;if(first)setTimeout(flushBox,300);
+  if(m.ack){const late=box.find(x=>x.m.i===m.ack);if(late){box=box.filter(x=>x!==late);saveBox();if(!pend.has(m.ack)&&m.msg)toast(m.msg)}const p=pend.get(m.ack);if(p){clearTimeout(p.t);pend.delete(m.ack);if(m.msg)toast(m.msg)}return}
   if(m.t==='st'){S=m;if(m.lv!==lv&&Date.now()-libAsk>4000){libAsk=Date.now();cmd({c:'lib'},{quiet:true})}paint();return}
-  if(m.t==='lib'){L=m.L||[];hot=m.hot||[];lv=m.v;cats();songs();return}
+  if(m.t==='lib'){L=m.L||[];hot=m.hot||[];lv=m.v;ls.set('jk.lib',{r:sec.slice(0,6),v:lv,L,hot});cats();songs();return}
   if(m.t==='yr'){yr=m.L;if(m.msg)toast(m.msg);songs();return}
   if(m.msg)toast(m.msg);
 }
 function paint(){
-  const on=link?.up,fresh=Date.now()-lastRx<50000&&S;$('st').textContent=!sec?'':!on?'連線中…':!fresh?'等點歌台回應…':'已連上';
-  const bar=$('bar');let b='';if(!sec)b='請掃電視或電腦上的 QR 碼進來';else if(on&&!fresh&&Date.now()-t0>9000)b='點歌台沒有回應。請確認電腦上的「Joe是要歡唱」開著、而且有網路';else if(!on&&Date.now()-t0>9000)b='手機連不上網路，檢查一下 Wi-Fi 或行動網路';bar.hidden=!b;bar.textContent=b;
-  if(!S)return;const n=S.now;$('now').textContent=n?(n.score?'正在公布分數：':'正在唱：')+n.n+(n.by?'（'+n.by+'）':''):'現在沒有歌，來點一首';
+  const on=link?.up,fresh=Date.now()-lastRx<50000&&S;if(on&&fresh)badAt=0;else if(!badAt)badAt=Date.now();const el=badAt?Date.now()-badAt:0,have=L.some(x=>x[4]);$('st').textContent=!sec?'':!on?'連線中…':!fresh?'等點歌台回應…':'已連上';
+  const bar=$('bar'),alt=have?'急著點就按歌旁邊的「歌號」，到電腦打號碼。':'也可以直接到電腦上點歌。';let b='';
+  if(!sec)b='請掃電視或電腦上的 QR 碼進來';
+  else if(moved)b='QR 碼換新了，請再掃一次電視上的 QR';
+  else if(navigator.onLine===false)b='手機沒有網路。打開 Wi-Fi 或行動網路就會自動接上。'+alt;
+  else if(!on&&el>6000)b='這個網路連不到點歌台。關掉 Wi-Fi 改用行動網路，通常就好了。'+alt;
+  else if(on&&!fresh&&el>6000)b='點歌台沒有回應，電腦可能斷網或睡著了。你點的歌會先記著。'+alt;
+  else if(S&&S.no&&fresh)b='家裡的網路怪怪的，YouTube 的歌先等等，歌庫的歌可以點';
+  document.body.classList.toggle('offl',!!sec&&!fresh&&el>6000);bar.hidden=!b;bar.textContent=b;
+  if(!S){if(!$('now').textContent||el>6000)$('now').textContent=fresh?'':'還沒連上點歌台';return}const n=S.now;$('now').textContent=n?(n.score?'正在公布分數：':'正在唱：')+n.n+(n.by?'（'+n.by+'）':''):'現在沒有歌，來點一首';
   document.querySelector('[data-p=q]').textContent='已點'+(S.qn?' '+S.qn:'');
   $('queue').innerHTML=S.q.length?S.q.map((q,i)=>{const mine=q.by&&q.by===name;return`<li class="${mine?'me':''}"><i>${i+1}</i><span><b>${esc(q.n)}</b><small>${esc(q.by||'')}</small></span><span class="a">${S.cut&&i?`<button data-t="${esc(q.u)}">插播</button>`:''}${S.cut||mine?`<button data-x="${esc(q.u)}">刪</button>`:''}</span></li>`}).join('')+(S.qn>S.q.length?`<li class="none">後面還有 ${S.qn-S.q.length} 首</li>`:''):'<li class="none">還沒有人點歌</li>';
   const loc=n&&n.loc;$('key').textContent=n&&!loc?'不能調':S.now?ktx(n.key):'原 Key';document.querySelectorAll('[data-c=key]').forEach(x=>x.disabled=!loc);
@@ -130,7 +156,7 @@ function songs(){
   else{
     let A=cat.startsWith('h:')?hot.map((x,i)=>[x[0],x[1],x[3]?0:2,i,x[2]]).filter(x=>x[4]===cat.slice(2)):L.filter(x=>cat==='all'||(cat==='loc')===(x[2]===0));
     if(f)A=A.filter(x=>nz(x[0]+x[1]).includes(f)||nz(x[1]+x[0]).includes(f));
-    const row=x=>{const h=cat.startsWith('h:');return`<li><span><b>${esc(x[0])}${x[2]===0?'<span class="tag ok">歌庫</span>':x[2]===1?'<span class="tag">YouTube</span>':''}</b><small>${esc(x[1])}</small></span><span class="a">${h?`<button class="pri" data-h="${x[3]}">點歌</button>`:`<button class="pri" data-id="${esc(x[3])}">點歌</button>${S?.cut?`<button data-top="${esc(x[3])}">插播</button>`:''}`}</span></li>`};
+    const row=x=>{const h=cat.startsWith('h:');return`<li><span><b>${esc(x[0])}${x[2]===0?'<span class="tag ok">歌庫</span>':x[2]===1?'<span class="tag">YouTube</span>':''}</b><small>${!h&&x[4]?`<span class="no" data-n="${+x[4]}">${String(x[4]).padStart(3,'0')}</span>`:''}${esc(x[1])}</small></span><span class="a">${h?`<button class="pri" data-h="${x[3]}">點歌</button>`:`<button class="pri" data-id="${esc(x[3])}">點歌</button>${S?.cut?`<button data-top="${esc(x[3])}">插播</button>`:''}`}</span></li>`};
     H=A.slice(0,120).map(row).join('')+(A.length>120?`<li class="none">還有 ${A.length-120} 首，打字找比較快</li>`:'');
     if(yr&&f)H+=yr.map(x=>`<li><span><b>${esc(x[0])}</b><small>${esc(x[1])}</small></span><span class="a"><button class="pri" data-y="${esc(x[3])}" data-ti="${esc(x[0])}">點歌</button></span></li>`).join('');
     else if(f&&S?.yt)H+='<li class="none"><button id="ys">到 YouTube 找「'+esc(raw)+'」</button></li>';
@@ -139,11 +165,12 @@ function songs(){
   $('songs').innerHTML=H;$('ys')?.addEventListener('click',()=>{cmd({c:'ys',q:raw});toast('搜尋中…')});
 }
 $('q').oninput=()=>{yr=null;songs()};$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.k;cats();songs()};
-$('songs').onclick=e=>{const b=e.target.closest('button');if(!b||b.id)return;const d=b.dataset;b.disabled=true;setTimeout(()=>b.disabled=false,1500);
+$('numX').onclick=()=>$('num').hidden=true;
+$('songs').onclick=e=>{const no=e.target.closest('.no');if(no){$('numN').textContent=no.textContent;$('numT').textContent=no.closest('li').querySelector('b').firstChild.textContent;$('num').hidden=false;return}const b=e.target.closest('button');if(!b||b.id)return;const d=b.dataset;b.disabled=true;setTimeout(()=>b.disabled=false,1500);
   if(d.id)cmd({c:'add',id:d.id});else if(d.top)cmd({c:'add',id:d.top,top:1});else if(d.h)cmd({c:'hot',x:+d.h});else if(d.y){cmd({c:'add',yt:1,id:d.y,ti:d.ti||''});if(!d.ti)$('q').value='',songs()}};
 $('queue').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.disabled=true;if(b.dataset.t)cmd({c:'top',u:b.dataset.t});else cmd({c:'del',u:b.dataset.x})};
 $('p-ctl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(b.id==='bCut'){if(b.dataset.ok){cmd({c:'cut'});reset(b)}else{b.dataset.ok=1;b.textContent='再按一次就切歌';b.classList.add('pri');setTimeout(()=>reset(b),2500)}return}
+  if(b.id==='bCut'){if(b.dataset.ok){cmd({c:'cut',f:+b.dataset.ok});reset(b)}else{b.dataset.ok=S?.k||1;b.textContent='再按一次就切歌';b.classList.add('pri');setTimeout(()=>reset(b),2500)}return}
   if(d.e){cmd({c:'em',x:d.e},{quiet:true});return}
   if(d.c)cmd({c:d.c,d:+d.d||0,x:d.x},{quiet:d.c==='fx'});if(navigator.vibrate)try{navigator.vibrate(15)}catch{}};
 const reset=b=>{delete b.dataset.ok;b.textContent='切歌';b.classList.remove('pri')};
@@ -152,15 +179,18 @@ $('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.qu
 const ask=()=>{$('ask').hidden=false;$('nm').value=name;$('nm').focus()};$('me').onclick=ask;
 $('ask').onsubmit=e=>{e.preventDefault();name=$('nm').value.trim().replace(/＋/g,'').slice(0,12);ls.set('jk.name',name);$('ask').hidden=true;$('me').textContent=name||'我是誰';paint()};
 $('me').textContent=name||'我是誰';let t0=Date.now();
-const hi=()=>link&&cmd({c:'hi',z:typeof DecompressionStream!=='undefined'},{quiet:true});
+const hi=()=>link&&cmd({c:'hi',z:typeof DecompressionStream!=='undefined',mq:link.mqNames,ts:Date.now()},{quiet:true});
 async function boot(){
   if(!/^[\w-]{16,40}$/.test(sec)){paint();return}ls.set('jk.room',sec);if(!name)ask();
   if(!self.crypto?.subtle){$('bar').hidden=false;$('bar').textContent='這個瀏覽器太舊了，請更新或換一個';return}
-  let was=0;link=new KtvLink({secret:sec,role:'guest',brokers:ls.get('ktv.brokers',undefined)||undefined,onmsg,onstate:u=>{if(u&&!was)hi();was=u;paint()}});await link.start()}
+  // 線路種類變了（例如只剩 443）也要跟點歌台說，它才知道要往哪條送
+  let was=0,wm='',ht=0;link=new KtvLink({secret:sec,role:'guest',brokers:ls.get('ktv.brokers',undefined)||undefined,onmsg,onstate:u=>{const k=(link?.mqNames||[]).join();if(u&&(!was||k!==wm)){clearTimeout(ht);ht=setTimeout(hi,was?400:0)}was=u;wm=k;paint()}});await link.start()}
 addEventListener('hashchange',()=>location.reload());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){t0=Date.now();setTimeout(hi,600)}});
-setInterval(()=>{paint();if(link?.up&&Date.now()-lastRx>30000)hi()},5000);
-songs();boot();
+setInterval(()=>{paint();if(link?.up&&Date.now()-lastRx>30000)hi();if(box.length){flushBox();saveBox()}},2000);
+addEventListener('online',()=>{t0=Date.now();paint()});addEventListener('offline',paint);
+if(L.length)cats();saveBox();songs();boot();
+if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 </script>
 </body>
